@@ -1,0 +1,9 @@
+spring:
+  application:
+    name: house_bills_be
+  mongodb:
+    host: localhost
+    port: 27017
+    database: house_bills_db
+    username: root
+    password: example
