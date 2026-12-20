@@ -8,7 +8,9 @@ import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -17,9 +19,9 @@ import java.util.stream.Collectors;
 @EqualsAndHashCode
 public class BillMonthly {
 
-  private Id id;
+  private final Id id;
   private final Id billId;
-  private final LocalDateTime timestamp;
+  private final YearMonth billingPeriod;
   private final String name;
   private final List<BillMonthlyItem> itemsToCharge;
 
@@ -47,7 +49,7 @@ public class BillMonthly {
   private BillMonthly(
       Id id,
       Bill bill,
-      LocalDateTime timestamp,
+      YearMonth billingPeriod,
       String name,
       List<BillMonthlyItem> itemsToCharge,
       BigDecimal consumptionInBill,
@@ -60,17 +62,15 @@ public class BillMonthly {
       String paymentFileId) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billId = Objects.requireNonNull(bill.getId(), "billId must not be null");
-    this.timestamp = Objects.requireNonNullElse(timestamp, LocalDateTime.now());
+    this.billingPeriod = Objects.requireNonNull(billingPeriod, "billingPeriod must not be null");
     this.name =
         Objects.requireNonNullElse(
             name,
-            "Bill %s"
+            "Bill %s - %s - %d"
                 .formatted(
-                    bill.getType().label()
-                        + " - "
-                        + timestamp.getMonth().name()
-                        + " - "
-                        + timestamp.getYear()));
+                    bill.getType().label(),
+                    this.billingPeriod.getMonth().name(),
+                    this.billingPeriod.getYear()));
     if (itemsToCharge == null || itemsToCharge.isEmpty()) {
       throw new IllegalArgumentException("itemsToCharge must not be null or empty");
     }
@@ -88,7 +88,7 @@ public class BillMonthly {
   private BillMonthly(
       Id id,
       Id billId,
-      LocalDateTime timestamp,
+      YearMonth billingPeriod,
       String name,
       List<BillMonthlyItem> itemsToCharge,
       BigDecimal consumptionInBill,
@@ -101,7 +101,7 @@ public class BillMonthly {
       String paymentFileId) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billId = Objects.requireNonNull(billId, "billId must not be null");
-    this.timestamp = Objects.requireNonNullElse(timestamp, LocalDateTime.now());
+    this.billingPeriod = Objects.requireNonNull(billingPeriod, "billingPeriod must not be null");
     this.name = name;
     if (itemsToCharge == null || itemsToCharge.isEmpty()) {
       throw new IllegalArgumentException("itemsToCharge must not be null or empty");
@@ -119,10 +119,9 @@ public class BillMonthly {
 
   public void setPaymentFileId(String fileId) {
     Objects.requireNonNull(fileId);
-    if(fileId.isEmpty()) throw new IllegalArgumentException("fileId must not be empty");
+    if (fileId.isEmpty()) throw new IllegalArgumentException("fileId must not be empty");
     this.paymentFileId = fileId;
     this.paymentStatus = PaymentStatus.PAYED;
-
   }
 
   public void updateBillFileId(String billFileId) {
@@ -130,9 +129,9 @@ public class BillMonthly {
   }
 
   public void setConsumptionInBill(BigDecimal chargeInBill, BigDecimal consumptionInBill) {
-    if (this.billStatus != BillStatus.IN_PROGRESS)
+    if (this.billStatus == BillStatus.COMPLETED)
       throw new IllegalStateException(
-          "Bill status must be IN_PROGRESS to set consumption and charge in bill");
+          "Bill status must not be COMPLETED to set consumption and charge in bill");
     Objects.requireNonNull(consumptionInBill, "consumptionInBill must not be null");
     Objects.requireNonNull(chargeInBill, "chargeInBill must not be null");
     if (consumptionInBill.compareTo(BigDecimal.ZERO) < 0)
@@ -141,13 +140,13 @@ public class BillMonthly {
       throw new IllegalArgumentException("chargeInBill must not be below ZERO (0)");
     this.consumptionInBill = consumptionInBill;
     this.chargeInBill = chargeInBill;
+    this.billStatus = BillStatus.FULFILLED;
   }
 
-  public void setCalculatedConsumptionAndCharge(
-      BigDecimal totalConsumption, BigDecimal totalCharge) {
-    if (this.billStatus != BillStatus.IN_PROGRESS)
+  public void calculateConsumptionAndCharge(BigDecimal totalConsumption, BigDecimal totalCharge) {
+    if (this.billStatus == BillStatus.COMPLETED)
       throw new IllegalStateException(
-          "Bill status must be IN_PROGRESS to set calculated consumption and charge");
+          "Bill status must not be COMPLETED to set consumption and charge in bill");
     Objects.requireNonNull(totalConsumption, "totalConsumption must not be null");
     Objects.requireNonNull(totalCharge, "totalCharge must not be null");
     if (totalConsumption.compareTo(BigDecimal.ZERO) < 0)
@@ -159,25 +158,30 @@ public class BillMonthly {
   }
 
   public void markAsCompleted() {
-    if (this.billStatus != BillStatus.IN_PROGRESS)
-      throw new IllegalStateException("Bill status must be IN_PROGRESS to mark as completed");
+    if (this.billStatus == BillStatus.COMPLETED)
+      throw new IllegalStateException("Bill status must not be COMPLETED to mark as completed");
+    Objects.requireNonNull(this.totalConsumption, "totalConsumption must not be null");
+    Objects.requireNonNull(this.totalCharge, "totalCharge must not be null");
+    Objects.requireNonNull(this.consumptionInBill, "consumptionInBill must not be null");
+    Objects.requireNonNull(this.chargeInBill, "chargeInBill must not be null");
     this.billStatus = BillStatus.COMPLETED;
   }
 
-  public static BillMonthly create(Bill bill) {
+  /**
+   * Opens a new billing period for the given bill. The period is decided by the caller (the
+   * application layer owns the calendar rule); consumption and charge in bill start at ZERO and are
+   * registered later through {@link #setConsumptionInBill} once the utility invoice arrives.
+   */
+  public static BillMonthly create(Bill bill, YearMonth billingPeriod) {
+    Objects.requireNonNull(bill, "bill must not be null");
     List<BillMonthlyItem> items =
         bill.getStructureOfItems().stream()
-            .map(
-                item -> {
-                  BigDecimal fee =
-                      item.getFeeMode() == FeeMode.FIXED ? item.getFeeAmount() : BigDecimal.ZERO;
-                  return BillMonthlyItem.create(item, fee);
-                })
+            .map(BillMonthlyItem::createFromBillItem)
             .collect(Collectors.toList());
     return new BillMonthly(
         Id.generate(),
         bill,
-        LocalDateTime.now(),
+        billingPeriod,
         null,
         items,
         null,
@@ -193,7 +197,7 @@ public class BillMonthly {
   public static BillMonthly reconstitute(
       Id id,
       Id billId,
-      LocalDateTime timestamp,
+      YearMonth billingPeriod,
       String name,
       List<BillMonthlyItem> itemsToCharge,
       BigDecimal consumptionInBill,
@@ -207,7 +211,7 @@ public class BillMonthly {
     return new BillMonthly(
         id,
         billId,
-        timestamp,
+        billingPeriod,
         name,
         itemsToCharge,
         consumptionInBill,

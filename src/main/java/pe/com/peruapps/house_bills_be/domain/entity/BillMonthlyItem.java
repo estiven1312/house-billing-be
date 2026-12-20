@@ -16,7 +16,6 @@ public class BillMonthlyItem {
   private FeeMode feeMode;
   private BigDecimal feeAmount;
 
-
   private BillMonthlyItem(
       Id billItemId, ChargeType chargeType, FeeMode feeMode, BigDecimal feeAmount) {
     this.billItemId = billItemId;
@@ -35,17 +34,17 @@ public class BillMonthlyItem {
 
   private void setFeeAmount(BigDecimal feeAmount) {
     Objects.requireNonNull(feeAmount, "feeAmount must not be null");
-    if (feeAmount.compareTo(BigDecimal.ZERO) <= 0)
-      throw new IllegalArgumentException("feeAmount must not be below or equals to ZERO (0)");
+    if (feeAmount.compareTo(BigDecimal.ZERO) < 0)
+      throw new IllegalArgumentException("feeAmount must not be below to ZERO (0)");
     this.feeAmount = feeAmount;
   }
 
-  public static BillMonthlyItem create(BillItem item, BigDecimal feeAmount) {
-    if (item.getFeeMode() == FeeMode.FIXED && !item.getFeeAmount().equals(feeAmount)) {
-      throw new IllegalArgumentException(
-          "feeAmount must be equals to the one defined in the BillItem because FEEMODE is FIXED");
-    }
-    return new BillMonthlyItem(item.getId(), item.getChargeType(), item.getFeeMode(), feeAmount);
+  public static BillMonthlyItem createFromBillItem(BillItem item) {
+    return new BillMonthlyItem(
+        item.getId(),
+        item.getChargeType(),
+        item.getFeeMode(),
+        item.getFeeMode() == FeeMode.FIXED ? item.getFeeAmount() : BigDecimal.ZERO);
   }
 
   public static BillMonthlyItem reconstitute(

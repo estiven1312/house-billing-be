@@ -20,6 +20,7 @@ public enum ChargeType {
   PROPORTIONAL,
   PER_TEENANT;
 
+  private static final int SCALE = 2;
   /**
    * Calculates the amount to charge for a bill item according to the current charge type.
    *
@@ -50,15 +51,15 @@ public enum ChargeType {
       int numberOfTenants) {
     return switch (this) {
       case GENERAL ->
-          item.getFeeAmount().divide(BigDecimal.valueOf(numberOfTenants), 2, RoundingMode.CEILING);
+          item.getFeeAmount().divide(BigDecimal.valueOf(numberOfTenants), SCALE, RoundingMode.CEILING);
       case PER_CONSUME -> item.getFeeAmount().multiply(tenantConsumption);
       case PROPORTIONAL -> {
         if (totalConsumption.compareTo(BigDecimal.ZERO) == 0) {
           yield BigDecimal.ZERO;
         }
-        yield tenantConsumption
+        yield item.getFeeAmount()
             .multiply(tenantConsumption)
-            .divide(totalConsumption, 2, RoundingMode.CEILING);
+            .divide(totalConsumption, SCALE, RoundingMode.CEILING);
       }
       case PER_TEENANT -> item.getFeeAmount();
     };

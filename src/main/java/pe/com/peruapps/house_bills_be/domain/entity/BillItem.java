@@ -1,7 +1,7 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
 import lombok.Getter;
-import lombok.Setter;
+import org.springframework.util.StringUtils;
 import pe.com.peruapps.house_bills_be.domain.enums.ChargeType;
 import pe.com.peruapps.house_bills_be.domain.enums.FeeMode;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -37,9 +37,9 @@ public class BillItem {
       String label,
       ChargeType chargeType,
       FeeMode feeMode,
-      BigDecimal bigDecimal) {
+      BigDecimal feeAmount) {
     Id id = Id.generate();
-    return new BillItem(id, description, label, chargeType, feeMode, bigDecimal);
+    return new BillItem(id, description, label, chargeType, feeMode, feeAmount);
   }
 
   public static BillItem reconstitute(
@@ -48,8 +48,8 @@ public class BillItem {
       String label,
       ChargeType chargeType,
       FeeMode feeMode,
-      BigDecimal bigDecimal) {
-    return new BillItem(id, description, label, chargeType, feeMode, bigDecimal);
+      BigDecimal feeAmount) {
+    return new BillItem(id, description, label, chargeType, feeMode, feeAmount);
   }
 
   private void setFeeAmount(BigDecimal fee) {
@@ -76,10 +76,6 @@ public class BillItem {
   }
 
   private void setDescription(String description) {
-    if (description != null && !description.isEmpty()) {
-      this.description = description;
-    } else {
-      this.description = "";
-    }
+    this.description = StringUtils.hasText(description) ? description : "";
   }
 }

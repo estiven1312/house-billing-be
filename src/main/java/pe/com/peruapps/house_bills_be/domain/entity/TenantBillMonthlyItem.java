@@ -9,12 +9,12 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 @Getter
 @Setter
-public class TeenantBillMonthlyItem {
+public class TenantBillMonthlyItem {
   private Id id;
   private Id billMonthlyItemId;
   private BigDecimal feeAmountCharged;
 
-  private TeenantBillMonthlyItem(Id id, Id billMonthlyItemId, BigDecimal feeAmountCharged) {
+  private TenantBillMonthlyItem(Id id, Id billMonthlyItemId, BigDecimal feeAmountCharged) {
     this.id = Objects.requireNonNull(id, "Id cannot be null");
     this.billMonthlyItemId =
         Objects.requireNonNull(billMonthlyItemId, "billMonthlyItemId must not be null");
@@ -29,12 +29,12 @@ public class TeenantBillMonthlyItem {
     this.feeAmountCharged = feeAmountCharged;
   }
 
-  public static TeenantBillMonthlyItem create(Id billMonthlyItemId, BigDecimal feeAmountCharged) {
-    return new TeenantBillMonthlyItem(Id.generate(), billMonthlyItemId, feeAmountCharged);
+  public static TenantBillMonthlyItem create(Id billMonthlyItemId, BigDecimal feeAmountCharged) {
+    return new TenantBillMonthlyItem(Id.generate(), billMonthlyItemId, feeAmountCharged);
   }
 
-  public static TeenantBillMonthlyItem reconstitute(
+  public static TenantBillMonthlyItem reconstitute(
       Id id, Id billMonthlyItemId, BigDecimal feeAmountCharged) {
-    return new TeenantBillMonthlyItem(id, billMonthlyItemId, feeAmountCharged);
+    return new TenantBillMonthlyItem(id, billMonthlyItemId, feeAmountCharged);
   }
 }

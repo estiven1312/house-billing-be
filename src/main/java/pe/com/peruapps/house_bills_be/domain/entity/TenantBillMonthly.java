@@ -2,6 +2,7 @@ package pe.com.peruapps.house_bills_be.domain.entity;
 
 import lombok.Getter;
 import lombok.Setter;
+import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.math.BigDecimal;
@@ -10,7 +11,7 @@ import java.util.Objects;
 
 @Getter
 @Setter
-public class TeenantBillMonthly {
+public class TenantBillMonthly {
   private Id id;
   private Id billMonthlyId;
   private Id tenantId;
@@ -20,9 +21,11 @@ public class TeenantBillMonthly {
   private BigDecimal calculatedFee;
   private BigDecimal deficitsOrSurpluses;
   private BigDecimal finalTotalFee;
-  private List<TeenantBillMonthlyItem> feeItems;
+  private List<TenantBillMonthlyItem> feeItems;
+  private String observation;
+  private TenantBillStatus status;
 
-  private TeenantBillMonthly(
+  private TenantBillMonthly(
       Id id,
       Id billMonthlyId,
       Id tenantId,
@@ -32,23 +35,22 @@ public class TeenantBillMonthly {
       BigDecimal calculatedFee,
       BigDecimal deficitsOrSurpluses,
       BigDecimal finalTotalFee,
-      List<TeenantBillMonthlyItem> feeItems) {
+      TenantBillStatus status,
+      List<TenantBillMonthlyItem> feeItems) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billMonthlyId = Objects.requireNonNull(billMonthlyId, "billMonthlyId must not be null");
     this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
     this.lastMonthMeasure = Objects.requireNonNullElse(lastMonthMeasure, BigDecimal.ZERO);
     this.currentMonthMeasure = Objects.requireNonNullElse(currentMonthMeasure, BigDecimal.ZERO);
-    if(currentMonthMeasure.compareTo(lastMonthMeasure) < 0) {
-      throw new IllegalArgumentException("currentMonthMeasure must be greater than or equal to lastMonthMeasure");
-    }
     this.paymentBillFileId = paymentBillFileId;
     this.calculatedFee = Objects.requireNonNullElse(calculatedFee, BigDecimal.ZERO);
     this.deficitsOrSurpluses = Objects.requireNonNullElse(deficitsOrSurpluses, BigDecimal.ZERO);
     this.finalTotalFee = finalTotalFee;
+    this.status = Objects.requireNonNull(status, "tenantBillStatus must not be null");
     this.feeItems = feeItems;
   }
 
-  public static TeenantBillMonthly create(
+  public static TenantBillMonthly create(
       Id billMonthlyId,
       Id tenantId,
       BigDecimal lastMonthMeasure,
@@ -58,7 +60,7 @@ public class TeenantBillMonthly {
       BigDecimal deficitsOrSurpluses,
       BigDecimal finalTotalFee,
       List<BillMonthlyItem> feeItems) {
-    return new TeenantBillMonthly(
+    return new TenantBillMonthly(
         Id.generate(),
         billMonthlyId,
         tenantId,
@@ -68,12 +70,37 @@ public class TeenantBillMonthly {
         calculatedFee,
         deficitsOrSurpluses,
         finalTotalFee,
+        TenantBillStatus.IN_PROGRESS,
         feeItems.stream()
-            .map(item -> TeenantBillMonthlyItem.create(item.getBillItemId(), BigDecimal.ZERO))
+            .map(item -> TenantBillMonthlyItem.create(item.getBillItemId(), BigDecimal.ZERO))
             .toList());
   }
 
   public BigDecimal getLastMonthMeasure() {
     return this.lastMonthMeasure == null ? BigDecimal.ZERO : this.lastMonthMeasure;
+  }
+
+  public void registerCurrentMonthMeasure(BigDecimal currentMonthMeasure) {
+    if (currentMonthMeasure == null) {
+      throw new IllegalArgumentException("currentMonthMeasure must not be null");
+    }
+    if (currentMonthMeasure.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException("currentMonthMeasure must not be negative");
+    }
+    if (currentMonthMeasure.compareTo(getLastMonthMeasure()) < 0) {
+      throw new IllegalArgumentException(
+          "currentMonthMeasure must be greater than or equal to lastMonthMeasure");
+    }
+    this.currentMonthMeasure = currentMonthMeasure;
+    this.status = TenantBillStatus.FULFILLED;
+  }
+
+  public void modifyFinalTotalFee(BigDecimal finalTotalFee, String observation) {
+    Objects.requireNonNull(finalTotalFee, "finalTotalFee must not be null");
+    if (finalTotalFee.compareTo(BigDecimal.ZERO) < 0) {
+      throw new IllegalArgumentException("finalTotalFee must not be negative");
+    }
+    this.finalTotalFee = finalTotalFee;
+    this.observation = Objects.requireNonNullElse(observation, "");
   }
 }

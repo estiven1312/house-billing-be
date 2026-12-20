@@ -1,4 +1,12 @@
 package pe.com.peruapps.house_bills_be.domain.port;
 
-public class TenantPort {
+import pe.com.peruapps.house_bills_be.domain.entity.Tenant;
+import pe.com.peruapps.house_bills_be.domain.vo.Id;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+public interface TenantPort {
+  Flux<Tenant> findByPropertyId(Id propertyId);
+
+  Mono<Tenant> findById(Id tenantId);
 }

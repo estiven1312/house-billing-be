@@ -1,4 +1,4 @@
-package pe.com.peruapps.house_bills_be.infrastructure.output.persistence;
+package pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model;
 
 import lombok.Getter;
 import lombok.Setter;
@@ -9,7 +9,7 @@ import org.springframework.data.mongodb.core.mapping.Field;
 @Getter
 @Setter
 @Document(collection = "properties")
-public class Property {
+public class PropertyEntity {
   @Id private String id;
 
   @Field("name")
