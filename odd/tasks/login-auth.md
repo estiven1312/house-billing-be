@@ -1,0 +1,38 @@
+# Feature: login-auth
+
+Objective: login handled by this API with account security measures (decision D1). Branch: `feature/login-auth` (base `dd25ee4`). Delivery: `ask-on-risk`. Test runner: `./gradlew test` (JUnit 5, Mockito, StepVerifier).
+
+## Specs
+
+- **S1 — Login.** `POST /api/v1/auth/login` with email + password returns an access token (JWT, ~15 min) and a refresh token (~7 days). Wrong email or password → 401 with a generic message.
+- **S2 — Refresh.** `POST /api/v1/auth/refresh` with a refresh token returns a new access token and a rotated refresh token; the old one is revoked. Unknown, expired or revoked token → 401.
+- **S3 — Logout.** `POST /api/v1/auth/logout` revokes the refresh token → 204 (idempotent).
+- **S4 — Password storage.** Passwords are hashed with BCrypt, never stored in plain text. Assumption: minimum length 8.
+- **S5 — Account status.** `ACTIVE` / `BLOCKED` / `DISABLED`. Blocked or disabled users cannot log in or refresh (→ 403).
+- **S6 — Block / unblock.** ADMIN-only `PATCH /api/v1/users/{id}/status` with `{"status": "BLOCKED" | "ACTIVE"}` → 204 (L5). Blocking revokes all refresh tokens of the user. An admin cannot block themselves.
+- **S7 — Lockout.** 5 consecutive failed logins lock the account for 15 minutes (→ 423 while locked). A successful login resets the counter.
+- **S8 — Authorization.** Every endpoint requires a valid access token except login, refresh and logout. Roles `ADMIN` / `TENANT` come from the token. `CurrentUserPort` resolves the logged-in user from the security context.
+- **S9 — User creation.** User decision: "Seed admin + admin creates (Recommended)" — on startup, create one ADMIN from environment variables if no admin exists; ADMIN-only `POST /api/v1/users` creates admins/tenants (→ 201; duplicate email → 409). No public sign-up.
+- **S10 — Persistence.** User statement: "remember, all persistence layer is mongodb". Collections `users` (unique email) and `refresh_tokens` (refresh tokens stored as SHA-256 digests).
+- **S12 — Tokens are not domain.** Refresh/access tokens are a technical session concern (L6): no token entity or port in `domain`; the application owns `AuthTokenPort`, implemented in `infrastructure.output.security`.
+- **S11 — Architecture.** Functional routes + handlers (D9); hexagonal layering per `CLAUDE.md`. Rename `Role.TEENANT` → `TENANT` (no persisted data yet).
+
+## Tasks
+
+| ID | Specs | Route | Status | Commit |
+|----|-------|-------|--------|--------|
+| T1 | S4, S5, S7, S11, S12 | inline | ✅ domain: User security state, UserPort, PasswordHasherPort, exceptions, Role rename, `Id` without netty; tokens moved to `application.port.AuthTokenPort` | e8d670e + refactor |
+| T2 | S1–S7, S9 | inline | ⬜ application: login, refresh, logout, block/unblock, create user, bootstrap admin | |
+| T3 | S1–S3, S6, S8–S10, S12 | inline | ⬜ infrastructure: Mongo adapters, BCrypt, JWT, security config, routes/handlers, error handling, bootstrap runner | |
+| T4 | all | delegated | ⬜ independent verification (security, Risk item 2 + 5) | |
+
+Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies).
+
+## Log
+
+- **L1 (2026-12-20, user):** "lets go with the login feature. remember, all persistence layer is mongodb"
+- **L2:** Accepted D1 proposal: email + password, JWT access token (~15 min) + revocable refresh token (~7 days), BCrypt, ACTIVE/BLOCKED/DISABLED, block revokes refresh tokens, lockout 5 failures / 15 min, logout revokes. Password reset out of scope.
+- **L3:** User setup answer: "Seed admin + admin creates (Recommended)".
+- **L4:** MongoDB not running locally; reactive driver connects lazily, so context tests run without it. Adapter integration tests against a real Mongo are out of scope (no Testcontainers yet).
+- **L5 (2026-12-20, user):** "something bad- **S6 — Block / unblock.** ADMIN-only `POST /api/v1/users/{id}/block` and `/unblock` → 204. Blocking revokes all refresh tokens of the user. An admin cannot block themselves. this is not POST, i think patch should be the suitable alternative" → S6 rewritten as `PATCH /api/v1/users/{id}/status`.
+- **L6 (2026-12-20, user):** "refresh token is not an atribute or something that business cares about." → RefreshToken entity and token ports removed from the domain; `AuthTokenPort` added in `application.port` (S12). T1 reopened and re-closed.
