@@ -10,10 +10,12 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 @Getter
 @Setter
 public class TeenantBillMonthlyItem {
+  private Id id;
   private Id billMonthlyItemId;
   private BigDecimal feeAmountCharged;
 
-  private TeenantBillMonthlyItem(Id billMonthlyItemId, BigDecimal feeAmountCharged) {
+  private TeenantBillMonthlyItem(Id id, Id billMonthlyItemId, BigDecimal feeAmountCharged) {
+    this.id = Objects.requireNonNull(id, "Id cannot be null");
     this.billMonthlyItemId =
         Objects.requireNonNull(billMonthlyItemId, "billMonthlyItemId must not be null");
     setFeeAmountCharged(feeAmountCharged);
@@ -28,7 +30,11 @@ public class TeenantBillMonthlyItem {
   }
 
   public static TeenantBillMonthlyItem create(Id billMonthlyItemId, BigDecimal feeAmountCharged) {
-    return new TeenantBillMonthlyItem(billMonthlyItemId, feeAmountCharged);
+    return new TeenantBillMonthlyItem(Id.generate(), billMonthlyItemId, feeAmountCharged);
   }
 
+  public static TeenantBillMonthlyItem reconstitute(
+      Id id, Id billMonthlyItemId, BigDecimal feeAmountCharged) {
+    return new TeenantBillMonthlyItem(id, billMonthlyItemId, feeAmountCharged);
+  }
 }
