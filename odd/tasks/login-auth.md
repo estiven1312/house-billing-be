@@ -23,7 +23,7 @@ Objective: login handled by this API with account security measures (decision D1
 |----|-------|-------|--------|--------|
 | T1 | S4, S5, S7, S11, S12 | inline | ✅ domain: User status (block/unblock), UserPort, PasswordHasherPort, exceptions, Role rename, `Id` without netty; tokens → `AuthTokenPort`, lockout → `LoginAttemptPort` (application) | e8d670e, 4d3cec6, lockout refactor |
 | T2 | S1–S7, S9 | inline | ✅ application: login, refresh session, logout, change user status, create user, bootstrap admin; `PasswordHasherPort` moved to application; stub adapters for new ports | T2 commit |
-| T3 | S1–S3, S6, S8–S10, S12 | inline | ⬜ infrastructure: Mongo adapters, BCrypt, JWT, security config, routes/handlers, error handling, bootstrap runner | |
+| T3 | S1–S3, S6–S10, S12 | inline | ✅ infrastructure: Mongo adapters (users, refresh_tokens, login_attempts + indexes), BCrypt off event loop, HS256 JWT, SecurityWebFilterChain, functional routes + ProblemDetail errors, bootstrap admin runner, Email normalization | T3 commit |
 | T4 | all | delegated | ⬜ independent verification (security, Risk item 2 + 5) | |
 
 Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies).
@@ -38,3 +38,4 @@ Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies)
 - **L6 (2026-12-20, user):** "refresh token is not an atribute or something that business cares about." → RefreshToken entity and token ports removed from the domain; `AuthTokenPort` added in `application.port` (S12). T1 reopened and re-closed.
 - **L7 (2026-12-20, user):** "also this decision is not for the scope of business   public static final int MAX_FAILED_LOGIN_ATTEMPTS = 5; public static final Duration LOCK_DURATION = Duration.ofMinutes(15);" → lockout state and limits removed from `User`; `LoginAttemptPort` + `AccountLockedException` in application; limits become configuration (S7).
 - **L8:** T2 GREEN: 27 tests pass (`./gradlew test`). RED observed first (18 compile errors). Eager `then(port.call())` bug found by tests and fixed with `Mono.defer`.
+- **L9:** T3 GREEN: 50 tests pass. RED observed first (7 compile errors). Manual layer check clean for new code; pre-existing violation: `domain/entity/BillItem` imports Spring `StringUtils` (out of scope). Email now normalized to lower case to prevent duplicate accounts.

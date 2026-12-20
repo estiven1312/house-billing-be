@@ -13,3 +13,22 @@ billing:
   # Every 1st of the month at 00:05 (sec min hour day month weekday).
   monthly-period:
     cron: "0 5 0 1 * *"
+security:
+  jwt:
+    # HMAC-SHA256 signing key, at least 32 bytes. Required: set JWT_SECRET.
+    secret: ${JWT_SECRET}
+    issuer: house-bills-be
+    access-token-validity: 15m
+    refresh-token-validity: 7d
+  login:
+    # Brute-force protection: lock the account after this many consecutive failures.
+    max-failed-attempts: 5
+    lock-duration: 15m
+  # First administrator, created at startup only if no admin exists and an email is set.
+  bootstrap-admin:
+    email: ${BOOTSTRAP_ADMIN_EMAIL:}
+    password: ${BOOTSTRAP_ADMIN_PASSWORD:}
+    name: ${BOOTSTRAP_ADMIN_NAME:Admin}
+    last-name: ${BOOTSTRAP_ADMIN_LAST_NAME:Admin}
+    user-name: ${BOOTSTRAP_ADMIN_USER_NAME:admin}
+    phone-number: ${BOOTSTRAP_ADMIN_PHONE_NUMBER:}
