@@ -1,34 +1,37 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.Setter;
 import pe.com.peruapps.house_bills_be.domain.enums.Role;
+import pe.com.peruapps.house_bills_be.domain.enums.UserStatus;
+import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
+import pe.com.peruapps.house_bills_be.domain.exception.AccountLockedException;
+import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.vo.Email;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.domain.vo.PhoneNumber;
 
-import java.util.Objects;
-
 @Getter
-@Setter
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class User {
-  @EqualsAndHashCode.Include private Id id;
 
-  private String name;
+  public static final int MAX_FAILED_LOGIN_ATTEMPTS = 5;
+  public static final Duration LOCK_DURATION = Duration.ofMinutes(15);
 
-  private String lastName;
-
-  private Email email;
-
-  private String userName;
-
-  private PhoneNumber phoneNumber;
-
-  private String password;
-
-  private Role rol;
+  @EqualsAndHashCode.Include private final Id id;
+  private final String name;
+  private final String lastName;
+  private final Email email;
+  private final String userName;
+  private final PhoneNumber phoneNumber;
+  private final String passwordHash;
+  private final Role role;
+  private UserStatus status;
+  private int failedLoginAttempts;
+  private Instant lockedUntil;
 
   private User(
       Id id,
@@ -37,27 +40,39 @@ public class User {
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    this.id = id;
-    setName(name);
-    setLastName(lastName);
-    setEmail(email);
-    setPhoneNumber(phoneNumber);
-    this.userName = Objects.requireNonNull(userName, "Username cannot be null");
-    this.password = Objects.requireNonNull(password, "Password cannot be null");
-    this.rol = Objects.requireNonNull(rol, "Role cannot be null");
+      String passwordHash,
+      Role role,
+      UserStatus status,
+      int failedLoginAttempts,
+      Instant lockedUntil) {
+    this.id = Objects.requireNonNull(id, "Id cannot be null");
+    this.name = requireText(name, "Name");
+    this.lastName = requireText(lastName, "Last name");
+    this.email = Objects.requireNonNull(email, "Email cannot be null");
+    this.userName = requireText(userName, "Username");
+    this.phoneNumber = Objects.requireNonNull(phoneNumber, "Phone number cannot be null");
+    this.passwordHash = requireText(passwordHash, "Password hash");
+    this.role = Objects.requireNonNull(role, "Role cannot be null");
+    this.status = Objects.requireNonNull(status, "Status cannot be null");
+    if (failedLoginAttempts < 0) {
+      throw new IllegalArgumentException("Failed login attempts cannot be negative");
+    }
+    this.failedLoginAttempts = failedLoginAttempts;
+    this.lockedUntil = lockedUntil;
   }
 
+  /** Creates a new active user. The password must already be hashed. */
   public static User createUser(
       String name,
       String lastName,
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    return new User(Id.generate(), name, lastName, email, userName, phoneNumber, password, rol);
+      String passwordHash,
+      Role role) {
+    return new User(
+        Id.generate(), name, lastName, email, userName, phoneNumber, passwordHash, role,
+        UserStatus.ACTIVE, 0, null);
   }
 
   public static User reconstituteUser(
@@ -67,34 +82,66 @@ public class User {
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    return new User(id, name, lastName, email, userName, phoneNumber, password, rol);
+      String passwordHash,
+      Role role,
+      UserStatus status,
+      int failedLoginAttempts,
+      Instant lockedUntil) {
+    return new User(
+        id, name, lastName, email, userName, phoneNumber, passwordHash, role, status,
+        failedLoginAttempts, lockedUntil);
   }
 
-  private void setName(String name) {
-    if (name == null || name.isBlank()) {
-      throw new IllegalArgumentException("Name cannot be null or blank");
+  /** Throws when the account cannot authenticate at the given instant. */
+  public void ensureCanAuthenticate(Instant now) {
+    if (status != UserStatus.ACTIVE) {
+      throw new AccountBlockedException();
     }
-    this.name = name;
-  }
-
-  private void setLastName(String lastName) {
-    if (lastName == null || lastName.isBlank()) {
-      throw new IllegalArgumentException("Last name cannot be null or blank");
+    if (isLockedAt(now)) {
+      throw new AccountLockedException(lockedUntil);
     }
-    this.lastName = lastName;
   }
 
-  private void setEmail(Email email) {
-    Objects.requireNonNull(email, "Email cannot be null");
-    this.email = email;
+  public boolean isLockedAt(Instant now) {
+    return lockedUntil != null && now.isBefore(lockedUntil);
   }
 
-  private void setPhoneNumber(PhoneNumber phoneNumber) {
-    if (phoneNumber == null) {
-      throw new IllegalArgumentException("Phone number cannot be null or blank");
+  /** Counts a failed login; reaching the maximum locks the account for {@link #LOCK_DURATION}. */
+  public void registerFailedLogin(Instant now) {
+    if (lockedUntil != null && !now.isBefore(lockedUntil)) {
+      clearFailedLogins();
     }
-    this.phoneNumber = phoneNumber;
+    failedLoginAttempts++;
+    if (failedLoginAttempts >= MAX_FAILED_LOGIN_ATTEMPTS) {
+      lockedUntil = now.plus(LOCK_DURATION);
+    }
+  }
+
+  public void registerSuccessfulLogin() {
+    clearFailedLogins();
+  }
+
+  public void block() {
+    status = UserStatus.BLOCKED;
+  }
+
+  public void unblock() {
+    if (status != UserStatus.BLOCKED) {
+      throw new ForbiddenOperationException("Only blocked users can be unblocked");
+    }
+    status = UserStatus.ACTIVE;
+    clearFailedLogins();
+  }
+
+  private void clearFailedLogins() {
+    failedLoginAttempts = 0;
+    lockedUntil = null;
+  }
+
+  private static String requireText(String value, String field) {
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException(field + " cannot be null or blank");
+    }
+    return value;
   }
 }

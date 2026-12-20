@@ -1,13 +1,12 @@
 package pe.com.peruapps.house_bills_be.domain.vo;
 
-import io.netty.util.internal.StringUtil;
-
 import java.util.UUID;
 
 public record Id(String value) {
   public Id {
-    if (StringUtil.isNullOrEmpty(value))
-      throw new IllegalArgumentException("Id cannot null or Empty");
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException("Id cannot be null or empty");
+    }
   }
 
   public static Id generate() {
