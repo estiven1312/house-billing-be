@@ -216,6 +216,29 @@ class AuthApiTest {
   }
 
   @Test
+  void shouldRejectPasswordLongerThan72BytesEvenWhenUnder72Characters() {
+    // given: 40 two-byte characters = 80 bytes, which BCrypt would silently truncate
+    var longPassword = "ñ".repeat(40);
+
+    // when / then
+    client.post().uri("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(CREATE_USER_BODY.replace("secret-password", longPassword)).exchange()
+        .expectStatus().isBadRequest()
+        .expectBody().jsonPath("$.errors.password").exists();
+    verifyNoInteractions(createUserUseCase);
+  }
+
+  @Test
+  void shouldRejectLoginPasswordLongerThan72Bytes() {
+    // when / then
+    client.post().uri("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(LOGIN_BODY.replace("secret-password", "ñ".repeat(40))).exchange()
+        .expectStatus().isBadRequest();
+    verifyNoInteractions(loginUseCase);
+  }
+
+  @Test
   void shouldAnswerConflictOnDuplicateEmail() {
     // given
     when(createUserUseCase.execute(any())).thenReturn(Mono.error(new UserAlreadyExistsException()));

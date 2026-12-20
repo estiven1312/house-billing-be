@@ -7,4 +7,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
 /** A refresh token session; only the SHA-256 digest of the token is stored. */
 @Document(collection = "refresh_tokens")
 public record RefreshTokenDocument(
-    @Id String id, String userId, String tokenDigest, Instant expiresAt, boolean revoked) {}
+    @Id String id, String userId, String tokenDigest, Instant expiresAt, boolean revoked) {
+  @Override
+  public String toString() {
+    return "RefreshTokenDocument[id=" + id + ", userId=" + userId + ", expiresAt=" + expiresAt
+        + ", revoked=" + revoked + ", tokenDigest=****]";
+  }
+}

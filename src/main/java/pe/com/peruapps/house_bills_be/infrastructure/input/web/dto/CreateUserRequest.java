@@ -13,7 +13,7 @@ public record CreateUserRequest(
     @NotBlank @Email String email,
     @NotBlank String userName,
     @NotBlank String phoneNumber,
-    @NotNull @Size(min = 8, max = 72) String password,
+    @NotNull @Size(min = 8) @MaxUtf8Bytes(72) String password,
     @NotNull Role role) {
   @Override
   public String toString() {

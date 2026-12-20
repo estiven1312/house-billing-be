@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.infrastructure.input.startup;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +24,7 @@ public class BootstrapAdminRunner implements ApplicationRunner {
 
   private static final Duration TIMEOUT = Duration.ofSeconds(30);
   private static final int MIN_PASSWORD_LENGTH = 8;
+  private static final int MAX_PASSWORD_BYTES = 72;
 
   private final BootstrapAdminUseCase bootstrapAdminUseCase;
   private final AuthSecurityProperties properties;
@@ -34,9 +36,16 @@ public class BootstrapAdminRunner implements ApplicationRunner {
       log.info("No bootstrap admin configured; skipping");
       return;
     }
-    if (admin.password() == null || admin.password().length() < MIN_PASSWORD_LENGTH) {
+    if (admin.password() == null
+        || admin.password().length() < MIN_PASSWORD_LENGTH
+        || admin.password().getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
       throw new IllegalStateException(
-          "security.bootstrap-admin.password must have at least " + MIN_PASSWORD_LENGTH + " characters");
+          "security.bootstrap-admin.password must have at least " + MIN_PASSWORD_LENGTH
+              + " characters and at most " + MAX_PASSWORD_BYTES + " bytes");
+    }
+    if (admin.phoneNumber() == null || admin.phoneNumber().isBlank()) {
+      throw new IllegalStateException(
+          "security.bootstrap-admin.phone-number (BOOTSTRAP_ADMIN_PHONE_NUMBER) is required");
     }
     bootstrapAdminUseCase
         .execute(

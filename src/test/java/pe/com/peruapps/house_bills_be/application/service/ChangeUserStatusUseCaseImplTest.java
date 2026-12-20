@@ -111,6 +111,30 @@ class ChangeUserStatusUseCaseImplTest {
   }
 
   @Test
+  void shouldNotBlockDisabledUser() {
+    // given
+    var admin = UserFixtures.admin();
+    var disabled =
+        User.reconstituteUser(
+            new pe.com.peruapps.house_bills_be.domain.vo.Id("user-2"), "Ana", "Perez",
+            new pe.com.peruapps.house_bills_be.domain.vo.Email("ana@mail.com"), "ana",
+            new pe.com.peruapps.house_bills_be.domain.vo.PhoneNumber("+51987654321"), "hash",
+            pe.com.peruapps.house_bills_be.domain.enums.Role.TENANT, UserStatus.DISABLED);
+    when(currentUserPort.getFromContext()).thenReturn(Mono.just(admin));
+    when(userPort.findById(disabled.getId())).thenReturn(Mono.just(disabled));
+
+    // when
+    var result =
+        changeUserStatusUseCase.execute(
+            new ChangeUserStatusCommand(disabled.getId(), UserStatus.BLOCKED));
+
+    // then
+    StepVerifier.create(result).expectError(ForbiddenOperationException.class).verify();
+    org.mockito.Mockito.verify(userPort, org.mockito.Mockito.never()).save(any());
+    verifyNoInteractions(authTokenPort);
+  }
+
+  @Test
   void shouldRejectStatusThatCannotBeSetManually() {
     // given
     var admin = UserFixtures.admin();

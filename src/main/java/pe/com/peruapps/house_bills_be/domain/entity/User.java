@@ -82,6 +82,9 @@ public class User {
   }
 
   public void block() {
+    if (status != UserStatus.ACTIVE) {
+      throw new ForbiddenOperationException("Only active users can be blocked");
+    }
     status = UserStatus.BLOCKED;
   }
 

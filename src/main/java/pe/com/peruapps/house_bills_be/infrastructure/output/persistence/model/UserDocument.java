@@ -13,4 +13,10 @@ public record UserDocument(
     String phoneNumber,
     String passwordHash,
     String role,
-    String status) {}
+    String status) {
+  @Override
+  public String toString() {
+    return "UserDocument[id=" + id + ", email=" + email + ", role=" + role + ", status=" + status
+        + ", passwordHash=****]";
+  }
+}

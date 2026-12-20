@@ -7,4 +7,10 @@ public record AuthTokens(
     String accessToken,
     Instant accessTokenExpiresAt,
     String refreshToken,
-    Instant refreshTokenExpiresAt) {}
+    Instant refreshTokenExpiresAt) {
+  @Override
+  public String toString() {
+    return "AuthTokens[accessToken=****, accessTokenExpiresAt=" + accessTokenExpiresAt
+        + ", refreshToken=****, refreshTokenExpiresAt=" + refreshTokenExpiresAt + "]";
+  }
+}

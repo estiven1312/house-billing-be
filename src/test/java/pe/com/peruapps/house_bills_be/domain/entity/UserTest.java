@@ -72,6 +72,18 @@ class UserTest {
   }
 
   @Test
+  void shouldRejectBlockingAUserThatIsNotActive() {
+    // given
+    var user = User.reconstituteUser(
+        newUser().getId(), "Ana", "Perez", new Email("ana@mail.com"), "ana",
+        new PhoneNumber("+51987654321"), "hashed-password", Role.TENANT, UserStatus.DISABLED);
+
+    // when / then
+    assertThrows(ForbiddenOperationException.class, user::block);
+    assertEquals(UserStatus.DISABLED, user.getStatus());
+  }
+
+  @Test
   void shouldRejectDisabledUser() {
     // given
     var user = User.reconstituteUser(

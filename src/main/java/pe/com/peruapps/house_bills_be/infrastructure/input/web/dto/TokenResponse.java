@@ -7,4 +7,9 @@ public record TokenResponse(
     String tokenType,
     Instant accessTokenExpiresAt,
     String refreshToken,
-    Instant refreshTokenExpiresAt) {}
+    Instant refreshTokenExpiresAt) {
+  @Override
+  public String toString() {
+    return "TokenResponse[accessToken=****, tokenType=" + tokenType + ", refreshToken=****]";
+  }
+}
