@@ -1,7 +1,6 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.support.PropertiesLoaderSupport;
 import org.springframework.stereotype.Service;
 import pe.com.peruapps.house_bills_be.application.command.CreateBillCommand;
 import pe.com.peruapps.house_bills_be.application.use_case.CreateBillUseCase;
@@ -21,7 +20,6 @@ public class CreateBillUseCaseImpl implements CreateBillUseCase {
   private final CurrentUserPort currentUserPort;
   private final PropertyPort propertyPort;
   private final BillPort billPort;
-  private final PropertiesLoaderSupport propertiesLoaderSupport;
 
   @Override
   public Mono<Bill> execute(CreateBillCommand command) {
