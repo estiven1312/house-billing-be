@@ -1,4 +1,4 @@
-package pe.com.peruapps.house_bills_be.domain.port;
+package pe.com.peruapps.house_bills_be.application.port;
 
 import reactor.core.publisher.Mono;
 

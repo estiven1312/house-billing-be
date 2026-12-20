@@ -7,7 +7,7 @@ Objective: login handled by this API with account security measures (decision D1
 - **S1 — Login.** `POST /api/v1/auth/login` with email + password returns an access token (JWT, ~15 min) and a refresh token (~7 days). Wrong email or password → 401 with a generic message.
 - **S2 — Refresh.** `POST /api/v1/auth/refresh` with a refresh token returns a new access token and a rotated refresh token; the old one is revoked. Unknown, expired or revoked token → 401.
 - **S3 — Logout.** `POST /api/v1/auth/logout` revokes the refresh token → 204 (idempotent).
-- **S4 — Password storage.** Passwords are hashed with BCrypt, never stored in plain text. Assumption: minimum length 8.
+- **S4 — Password storage.** Passwords are hashed with BCrypt, never stored in plain text. Assumption: minimum length 8, validated as request input (web layer / bootstrap properties), not in the domain.
 - **S5 — Account status.** `ACTIVE` / `BLOCKED` / `DISABLED`. Blocked or disabled users cannot log in or refresh (→ 403).
 - **S6 — Block / unblock.** ADMIN-only `PATCH /api/v1/users/{id}/status` with `{"status": "BLOCKED" | "ACTIVE"}` → 204 (L5). Blocking revokes all refresh tokens of the user. An admin cannot block themselves.
 - **S7 — Lockout.** 5 consecutive failed logins lock the account for 15 minutes (→ 423 while locked). A successful login resets the counter. The limits are security configuration (`security.login.max-failed-attempts`, `security.login.lock-duration`), not domain (L7): `application.port.LoginAttemptPort`, attempts stored in MongoDB.
@@ -22,7 +22,7 @@ Objective: login handled by this API with account security measures (decision D1
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
 | T1 | S4, S5, S7, S11, S12 | inline | ✅ domain: User status (block/unblock), UserPort, PasswordHasherPort, exceptions, Role rename, `Id` without netty; tokens → `AuthTokenPort`, lockout → `LoginAttemptPort` (application) | e8d670e, 4d3cec6, lockout refactor |
-| T2 | S1–S7, S9 | inline | ⬜ application: login, refresh, logout, block/unblock, create user, bootstrap admin | |
+| T2 | S1–S7, S9 | inline | ✅ application: login, refresh session, logout, change user status, create user, bootstrap admin; `PasswordHasherPort` moved to application; stub adapters for new ports | T2 commit |
 | T3 | S1–S3, S6, S8–S10, S12 | inline | ⬜ infrastructure: Mongo adapters, BCrypt, JWT, security config, routes/handlers, error handling, bootstrap runner | |
 | T4 | all | delegated | ⬜ independent verification (security, Risk item 2 + 5) | |
 
@@ -37,3 +37,4 @@ Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies)
 - **L5 (2026-12-20, user):** "something bad- **S6 — Block / unblock.** ADMIN-only `POST /api/v1/users/{id}/block` and `/unblock` → 204. Blocking revokes all refresh tokens of the user. An admin cannot block themselves. this is not POST, i think patch should be the suitable alternative" → S6 rewritten as `PATCH /api/v1/users/{id}/status`.
 - **L6 (2026-12-20, user):** "refresh token is not an atribute or something that business cares about." → RefreshToken entity and token ports removed from the domain; `AuthTokenPort` added in `application.port` (S12). T1 reopened and re-closed.
 - **L7 (2026-12-20, user):** "also this decision is not for the scope of business   public static final int MAX_FAILED_LOGIN_ATTEMPTS = 5; public static final Duration LOCK_DURATION = Duration.ofMinutes(15);" → lockout state and limits removed from `User`; `LoginAttemptPort` + `AccountLockedException` in application; limits become configuration (S7).
+- **L8:** T2 GREEN: 27 tests pass (`./gradlew test`). RED observed first (18 compile errors). Eager `then(port.call())` bug found by tests and fixed with `Mono.defer`.
