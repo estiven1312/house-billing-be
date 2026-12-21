@@ -7,9 +7,18 @@ import reactor.core.publisher.Flux;
 
 public interface ReactivePropertyRepository extends ReactiveMongoRepository<PropertyEntity, String> {
 
+  /**
+   * Properties of an admin whose name contains the given pattern, case-insensitive. An empty
+   * pattern matches every name. Callers must escape user input (e.g. {@code Pattern.quote}) so it
+   * is matched literally and cannot inject regular-expression syntax.
+   */
   @Query(
-    """
-    { 'name'  }
-    """)
-  Flux<PropertyEntity> findBy(String searchTerm, String adminId, Boolean isActive);
+      """
+      {
+        'adminId': ?1,
+        'active': ?2,
+        'name': { '$regex': ?0, '$options': 'i' }
+      }
+      """)
+  Flux<PropertyEntity> search(String namePattern, String adminId, Boolean active);
 }

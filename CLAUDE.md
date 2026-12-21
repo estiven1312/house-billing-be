@@ -39,6 +39,10 @@ See the `architect` agent for the full rules.
 - **Fail explicitly**: domain-specific exceptions, no swallowed errors, no `null` returns (use `Optional` / `Mono.empty()`).
 - Code, comments, commits and docs in English. Conventional Commits.
 
+## Documentation
+
+- Request flows are documented in `docs/flows/` (sequence diagrams, errors, configuration). **When you change a flow, update its document in the same commit**; add a new document for a new flow and list it in `docs/flows/README.md`.
+
 ## Testing
 
 - Every use case and domain service gets unit tests. See the `unit-test-developer` agent.

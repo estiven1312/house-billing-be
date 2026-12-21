@@ -1,0 +1,105 @@
+# User management flows
+
+Roles today: `ADMIN` and `TENANT`. All endpoints under `/api/v1/users` require an `ADMIN` access token (see [authentication.md](authentication.md)). There is no public sign-up.
+
+## Account status
+
+```mermaid
+stateDiagram-v2
+    [*] --> ACTIVE: create user
+    ACTIVE --> BLOCKED: admin blocks (revokes all sessions)
+    BLOCKED --> ACTIVE: admin unblocks
+    DISABLED --> DISABLED: cannot be blocked or unblocked
+```
+
+Only `ACTIVE` users can log in or refresh a session. `DISABLED` cannot be set through the API, and a disabled user cannot be reactivated by blocking and then unblocking.
+
+## Create user — `POST /api/v1/users` (ADMIN)
+
+```json
+{
+  "name": "Ana", "lastName": "Perez", "email": "ana@mail.com", "userName": "ana",
+  "phoneNumber": "+51987654321", "password": "secret-password", "role": "TENANT"
+}
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Admin client
+    participant H as UserHandler
+    participant UC as CreateUserUseCase
+    participant U as UserPort (users)
+    participant PH as PasswordHasherPort
+
+    C->>H: POST /api/v1/users
+    H->>H: validate body (password ≥ 8 chars and ≤ 72 bytes)
+    H->>UC: CreateUserCommand
+    UC->>UC: Email (trimmed, lower case)
+    UC->>U: existsByEmail
+    alt already exists
+        UC-->>C: 409
+    end
+    UC->>PH: hash(password) — BCrypt on boundedElastic
+    UC->>U: save (unique email index: concurrent duplicate -> 409)
+    H-->>C: 201 Location: /api/v1/users/{id}
+```
+
+The response never contains the password hash. Passwords are limited to 72 **bytes** because BCrypt ignores everything after that.
+
+## Block / unblock — `PATCH /api/v1/users/{id}/status` (ADMIN)
+
+```json
+{ "status": "BLOCKED" }   // or "ACTIVE"
+```
+
+```mermaid
+sequenceDiagram
+    participant C as Admin client
+    participant UC as ChangeUserStatusUseCase
+    participant CU as CurrentUserPort
+    participant U as UserPort
+    participant T as AuthTokenPort
+
+    C->>UC: userId, status
+    UC->>CU: current user
+    alt target is the current user
+        UC-->>C: 403 Users cannot change their own status
+    end
+    UC->>U: findById(userId)
+    alt not found
+        UC-->>C: 404
+    end
+    alt status = BLOCKED
+        UC->>UC: user.block() (only from ACTIVE, else 403)
+        UC->>U: save
+        UC->>T: revokeAll(userId) — every refresh token
+    else status = ACTIVE
+        UC->>UC: user.unblock() (only from BLOCKED, else 403)
+        UC->>U: save
+    else any other status
+        UC-->>C: 403
+    end
+    UC-->>C: 204
+```
+
+## Bootstrap admin (startup)
+
+`BootstrapAdminRunner` runs once when the application starts:
+
+1. If `BOOTSTRAP_ADMIN_EMAIL` is empty → skip.
+2. Validate the configuration: password 8 characters to 72 bytes, phone number present. Invalid → the application fails to start with a clear message.
+3. If any `ADMIN` already exists → do nothing.
+4. Otherwise create the admin through `CreateUserUseCase` (same validation and hashing as the API).
+
+| Variable | Default |
+|---|---|
+| `BOOTSTRAP_ADMIN_EMAIL` | empty (disabled) |
+| `BOOTSTRAP_ADMIN_PASSWORD` | — |
+| `BOOTSTRAP_ADMIN_PHONE_NUMBER` | — |
+| `BOOTSTRAP_ADMIN_NAME` / `_LAST_NAME` / `_USER_NAME` | `Admin` / `Admin` / `admin` |
+
+## MongoDB collection
+
+| Collection | Content | Indexes |
+|---|---|---|
+| `users` | `name`, `lastName`, `email` (lower case), `userName`, `phoneNumber`, `passwordHash`, `role`, `status` | unique `email` |
