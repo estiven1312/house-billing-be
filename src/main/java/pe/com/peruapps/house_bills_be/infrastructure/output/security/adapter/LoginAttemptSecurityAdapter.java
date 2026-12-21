@@ -36,7 +36,7 @@ public class LoginAttemptSecurityAdapter implements LoginAttemptPort {
   @Override
   public Mono<Void> registerFailure(Id userId) {
     var login = properties.login();
-    return incrementOrCreate(userId.value())
+    return countFailure(userId.value())
         .then(loginAttemptRepository.findById(userId.value()))
         .filter(attempts -> attempts.failedAttempts() >= login.maxFailedAttempts())
         .flatMap(
@@ -52,22 +52,28 @@ public class LoginAttemptSecurityAdapter implements LoginAttemptPort {
   }
 
   /**
-   * Increments atomically; the first failure creates the counter. If a concurrent first failure
-   * created it in between, the unique _id rejects the insert and the increment is retried.
+   * Adds one failed attempt. MongoDB's {@code $inc} is atomic, so concurrent failures are never
+   * lost. When the user has no counter yet, the update matches nothing and the counter is created.
    */
-  private Mono<Void> incrementOrCreate(String userId) {
+  private Mono<Void> countFailure(String userId) {
     return loginAttemptRepository
         .incrementFailedAttempts(userId)
-        .filter(updated -> updated > 0)
-        .switchIfEmpty(
-            Mono.defer(
-                () ->
-                    loginAttemptRepository
-                        .insert(new LoginAttemptDocument(userId, 1, null))
-                        .map(created -> 1L)
-                        .onErrorResume(
-                            DuplicateKeyException.class,
-                            duplicate -> loginAttemptRepository.incrementFailedAttempts(userId))))
+        .filter(matchedCounter -> matchedCounter > 0)
+        .switchIfEmpty(Mono.defer(() -> createCounter(userId)))
         .then();
+  }
+
+  /**
+   * First failure of the user. Two concurrent first failures both try to insert; the unique
+   * {@code _id} lets only one succeed, and the other one simply counts its attempt on the counter
+   * that now exists.
+   */
+  private Mono<Long> createCounter(String userId) {
+    return loginAttemptRepository
+        .insert(new LoginAttemptDocument(userId, 1, null))
+        .thenReturn(1L)
+        .onErrorResume(
+            DuplicateKeyException.class,
+            createdByConcurrentRequest -> loginAttemptRepository.incrementFailedAttempts(userId));
   }
 }

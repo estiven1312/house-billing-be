@@ -87,6 +87,15 @@ Configured in `security.login` (not a business rule):
 2. When the count reaches the limit, `lockUntil` sets `lockedUntil = now + lock-duration` and resets the count, so counting starts over after the lock expires.
 3. A successful login deletes the document.
 
+### Concurrent failures of the same user
+
+| Case | What happens | Result |
+|---|---|---|
+| Counter exists (e.g. 3) | both requests run `$inc`, which MongoDB applies atomically: 4, then 5 | nothing lost; both may set the lock, which is harmless |
+| First failure, no counter | both `$inc` match nothing; both insert `{_id: user, failedAttempts: 1}`; the unique `_id` accepts one, the other gets `DuplicateKeyException` and runs `$inc` instead | count = 2, correct |
+
+Not covered: the lock is checked before the password, so a burst of simultaneous requests sent just before the limit can all be checked before the lock is written.
+
 ## Refresh — `POST /api/v1/auth/refresh`
 
 ```json
