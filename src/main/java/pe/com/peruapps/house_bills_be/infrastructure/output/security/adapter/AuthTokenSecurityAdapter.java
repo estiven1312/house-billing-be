@@ -1,6 +1,7 @@
 package pe.com.peruapps.house_bills_be.infrastructure.output.security.adapter;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
@@ -30,6 +31,7 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
 
   private static final String TOKEN_DIGEST = "tokenDigest";
   private static final String REVOKED = "revoked";
+  private static final JwsHeader JWS_HEADER = JwsHeader.with(MacAlgorithm.HS256).build();
 
   private final JwtEncoder jwtEncoder;
   private final ReactiveMongoTemplate mongoTemplate;
@@ -39,70 +41,38 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
 
   @Override
   public Mono<AuthTokens> issue(User user) {
-    return Mono.defer(
-        () -> {
-          var now = clock.instant();
-          var jwt = properties.jwt();
-          var accessTokenExpiresAt = now.plus(jwt.accessTokenValidity());
-          var claims =
-              JwtClaimsSet.builder()
-                  .issuer(jwt.issuer())
-                  .subject(user.getId().value())
-                  .issuedAt(now)
-                  .expiresAt(accessTokenExpiresAt)
-                  .claim(SecurityConfig.ROLE_CLAIM, user.getRole().name())
-                  .build();
-          var accessToken =
-              jwtEncoder
-                  .encode(
-                      JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
-                  .getTokenValue();
-          var refreshToken = refreshTokenGenerator.generate();
-          var session =
-              new RefreshTokenDocument(
-                  UUID.randomUUID().toString(),
-                  user.getId().value(),
-                  refreshTokenGenerator.digest(refreshToken),
-                  now.plus(jwt.refreshTokenValidity()),
-                  false);
-          return mongoTemplate
-              .insert(session)
-              .map(
-                  saved ->
-                      new AuthTokens(
-                          accessToken, accessTokenExpiresAt, refreshToken, saved.expiresAt()));
-        });
+    return Mono.fromSupplier(clock::instant)
+        .flatMap(now -> Mono.zip(accessToken(user, now), refreshToken(user, now)))
+        .map(
+            tokens ->
+                new AuthTokens(
+                    tokens.getT1().value(),
+                    tokens.getT1().expiresAt(),
+                    tokens.getT2().value(),
+                    tokens.getT2().expiresAt()));
   }
 
   /** Atomically revokes an active token, so a refresh token can be used only once. */
   @Override
   public Mono<Id> consume(String refreshToken) {
-    return Mono.defer(
-        () -> {
-          var activeToken =
-              Query.query(
-                  Criteria.where(TOKEN_DIGEST)
-                      .is(refreshTokenGenerator.digest(refreshToken))
-                      .and(REVOKED)
-                      .is(false)
-                      .and("expiresAt")
-                      .gt(clock.instant()));
-          return mongoTemplate
-              .findAndModify(activeToken, Update.update(REVOKED, true), RefreshTokenDocument.class)
-              .map(session -> new Id(session.userId()))
-              .switchIfEmpty(Mono.error(InvalidRefreshTokenException::new));
-        });
+    return Mono.fromSupplier(() -> refreshTokenGenerator.digest(refreshToken))
+        .map(this::activeTokenWithDigest)
+        .flatMap(
+            activeToken ->
+                mongoTemplate.findAndModify(
+                    activeToken, Update.update(REVOKED, true), RefreshTokenDocument.class))
+        .map(session -> new Id(session.userId()))
+        .switchIfEmpty(Mono.error(InvalidRefreshTokenException::new));
   }
 
   @Override
   public Mono<Void> revoke(String refreshToken) {
-    return Mono.defer(
-            () ->
+    return Mono.fromSupplier(() -> refreshTokenGenerator.digest(refreshToken))
+        .map(digest -> Query.query(Criteria.where(TOKEN_DIGEST).is(digest)))
+        .flatMap(
+            byDigest ->
                 mongoTemplate.updateFirst(
-                    Query.query(
-                        Criteria.where(TOKEN_DIGEST).is(refreshTokenGenerator.digest(refreshToken))),
-                    Update.update(REVOKED, true),
-                    RefreshTokenDocument.class))
+                    byDigest, Update.update(REVOKED, true), RefreshTokenDocument.class))
         .then();
   }
 
@@ -114,5 +84,58 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
             Update.update(REVOKED, true),
             RefreshTokenDocument.class)
         .then();
+  }
+
+  private Mono<IssuedToken> accessToken(User user, Instant now) {
+    return Mono.fromSupplier(() -> accessTokenClaims(user, now))
+        .map(claims -> jwtEncoder.encode(JwtEncoderParameters.from(JWS_HEADER, claims)))
+        .map(jwt -> new IssuedToken(jwt.getTokenValue(), jwt.getExpiresAt()));
+  }
+
+  private JwtClaimsSet accessTokenClaims(User user, Instant now) {
+    var jwt = properties.jwt();
+    return JwtClaimsSet.builder()
+        .issuer(jwt.issuer())
+        .subject(user.getId().value())
+        .issuedAt(now)
+        .expiresAt(now.plus(jwt.accessTokenValidity()))
+        .claim(SecurityConfig.ROLE_CLAIM, user.getRole().name())
+        .build();
+  }
+
+  /** Stores only the digest; the raw token is returned to the client once. */
+  private Mono<IssuedToken> refreshToken(User user, Instant now) {
+    return Mono.fromSupplier(refreshTokenGenerator::generate)
+        .flatMap(
+            rawToken ->
+                mongoTemplate
+                    .insert(newSession(user, rawToken, now))
+                    .map(saved -> new IssuedToken(rawToken, saved.expiresAt())));
+  }
+
+  private RefreshTokenDocument newSession(User user, String rawToken, Instant now) {
+    return new RefreshTokenDocument(
+        UUID.randomUUID().toString(),
+        user.getId().value(),
+        refreshTokenGenerator.digest(rawToken),
+        now.plus(properties.jwt().refreshTokenValidity()),
+        false);
+  }
+
+  private Query activeTokenWithDigest(String digest) {
+    return Query.query(
+        Criteria.where(TOKEN_DIGEST)
+            .is(digest)
+            .and(REVOKED)
+            .is(false)
+            .and("expiresAt")
+            .gt(clock.instant()));
+  }
+
+  private record IssuedToken(String value, Instant expiresAt) {
+    @Override
+    public String toString() {
+      return "IssuedToken[value=****, expiresAt=" + expiresAt + "]";
+    }
   }
 }
