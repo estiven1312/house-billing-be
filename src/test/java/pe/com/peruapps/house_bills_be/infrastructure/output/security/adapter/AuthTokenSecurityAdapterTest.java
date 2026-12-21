@@ -18,9 +18,6 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusReactiveJwtDecoder;
@@ -32,6 +29,7 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.domain.vo.PhoneNumber;
 import pe.com.peruapps.house_bills_be.infrastructure.config.AuthSecurityProperties;
 import pe.com.peruapps.house_bills_be.infrastructure.output.security.model.RefreshTokenDocument;
+import pe.com.peruapps.house_bills_be.infrastructure.output.security.repository.ReactiveRefreshTokenRepository;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -40,7 +38,7 @@ class AuthTokenSecurityAdapterTest {
 
   private static final String SECRET = "test-secret-key-with-at-least-32-bytes!!";
 
-  @Mock private ReactiveMongoTemplate mongoTemplate;
+  @Mock private ReactiveRefreshTokenRepository refreshTokenRepository;
 
   private final RefreshTokenGenerator refreshTokenGenerator = new RefreshTokenGenerator();
   private final SecretKeySpec key =
@@ -58,7 +56,7 @@ class AuthTokenSecurityAdapterTest {
     var encoder = NimbusJwtEncoder.withSecretKey(key).algorithm(MacAlgorithm.HS256).build();
     adapter =
         new AuthTokenSecurityAdapter(
-            encoder, mongoTemplate, refreshTokenGenerator, properties, Clock.systemUTC());
+            encoder, refreshTokenRepository, refreshTokenGenerator, properties, Clock.systemUTC());
   }
 
   @Test
@@ -68,7 +66,7 @@ class AuthTokenSecurityAdapterTest {
         User.createUser(
             "Ana", "Perez", new Email("ana@mail.com"), "ana", new PhoneNumber("+51987654321"),
             "hash", Role.ADMIN);
-    when(mongoTemplate.insert(any(RefreshTokenDocument.class)))
+    when(refreshTokenRepository.insert(any(RefreshTokenDocument.class)))
         .thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
     var stored = ArgumentCaptor.forClass(RefreshTokenDocument.class);
     var decoder = NimbusReactiveJwtDecoder.withSecretKey(key).macAlgorithm(MacAlgorithm.HS256).build();
@@ -77,7 +75,7 @@ class AuthTokenSecurityAdapterTest {
     var tokens = adapter.issue(user).block();
 
     // then
-    verify(mongoTemplate).insert(stored.capture());
+    verify(refreshTokenRepository).insert(stored.capture());
     StepVerifier.create(decoder.decode(tokens.accessToken()))
         .assertNext(
             jwt ->
@@ -98,11 +96,11 @@ class AuthTokenSecurityAdapterTest {
   @Test
   void shouldConsumeActiveRefreshTokenAndReturnItsUser() {
     // given
+    var digest = refreshTokenGenerator.digest("raw-token");
     var document =
-        new RefreshTokenDocument("id", "user-1", "digest", Clock.systemUTC().instant(), true);
-    when(mongoTemplate.findAndModify(
-            any(Query.class), any(Update.class), eq(RefreshTokenDocument.class)))
-        .thenReturn(Mono.just(document));
+        new RefreshTokenDocument("id", "user-1", digest, Clock.systemUTC().instant(), false);
+    when(refreshTokenRepository.findByTokenDigest(digest)).thenReturn(Mono.just(document));
+    when(refreshTokenRepository.revokeIfActive(eq(digest), any())).thenReturn(Mono.just(1L));
 
     // when
     var result = adapter.consume("raw-token");
@@ -112,10 +110,25 @@ class AuthTokenSecurityAdapterTest {
   }
 
   @Test
-  void shouldRejectUnknownRevokedOrExpiredRefreshToken() {
+  void shouldRejectTokenAlreadyUsedRevokedOrExpired() {
     // given
-    when(mongoTemplate.findAndModify(
-            any(Query.class), any(Update.class), eq(RefreshTokenDocument.class)))
+    var digest = refreshTokenGenerator.digest("raw-token");
+    var document =
+        new RefreshTokenDocument("id", "user-1", digest, Clock.systemUTC().instant(), true);
+    when(refreshTokenRepository.findByTokenDigest(digest)).thenReturn(Mono.just(document));
+    when(refreshTokenRepository.revokeIfActive(eq(digest), any())).thenReturn(Mono.just(0L));
+
+    // when
+    var result = adapter.consume("raw-token");
+
+    // then
+    StepVerifier.create(result).expectError(InvalidRefreshTokenException.class).verify();
+  }
+
+  @Test
+  void shouldRejectUnknownRefreshToken() {
+    // given
+    when(refreshTokenRepository.findByTokenDigest(refreshTokenGenerator.digest("raw-token")))
         .thenReturn(Mono.empty());
 
     // when

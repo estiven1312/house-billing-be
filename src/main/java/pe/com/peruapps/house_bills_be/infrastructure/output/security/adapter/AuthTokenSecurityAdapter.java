@@ -4,10 +4,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
-import org.springframework.data.mongodb.core.query.Criteria;
-import org.springframework.data.mongodb.core.query.Query;
-import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -22,6 +18,7 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.infrastructure.config.AuthSecurityProperties;
 import pe.com.peruapps.house_bills_be.infrastructure.config.SecurityConfig;
 import pe.com.peruapps.house_bills_be.infrastructure.output.security.model.RefreshTokenDocument;
+import pe.com.peruapps.house_bills_be.infrastructure.output.security.repository.ReactiveRefreshTokenRepository;
 import reactor.core.publisher.Mono;
 
 /** JWT access tokens plus opaque refresh tokens stored as digests in MongoDB. */
@@ -29,12 +26,10 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class AuthTokenSecurityAdapter implements AuthTokenPort {
 
-  private static final String TOKEN_DIGEST = "tokenDigest";
-  private static final String REVOKED = "revoked";
   private static final JwsHeader JWS_HEADER = JwsHeader.with(MacAlgorithm.HS256).build();
 
   private final JwtEncoder jwtEncoder;
-  private final ReactiveMongoTemplate mongoTemplate;
+  private final ReactiveRefreshTokenRepository refreshTokenRepository;
   private final RefreshTokenGenerator refreshTokenGenerator;
   private final AuthSecurityProperties properties;
   private final Clock clock;
@@ -52,15 +47,15 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
                     tokens.getT2().expiresAt()));
   }
 
-  /** Atomically revokes an active token, so a refresh token can be used only once. */
+  /** A refresh token can be used only once: the atomic revoke decides which caller wins. */
   @Override
   public Mono<Id> consume(String refreshToken) {
     return Mono.fromSupplier(() -> refreshTokenGenerator.digest(refreshToken))
-        .map(this::activeTokenWithDigest)
         .flatMap(
-            activeToken ->
-                mongoTemplate.findAndModify(
-                    activeToken, Update.update(REVOKED, true), RefreshTokenDocument.class))
+            digest ->
+                refreshTokenRepository
+                    .findByTokenDigest(digest)
+                    .flatMap(session -> revokeIfActive(digest).map(revoked -> session)))
         .map(session -> new Id(session.userId()))
         .switchIfEmpty(Mono.error(InvalidRefreshTokenException::new));
   }
@@ -68,22 +63,20 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
   @Override
   public Mono<Void> revoke(String refreshToken) {
     return Mono.fromSupplier(() -> refreshTokenGenerator.digest(refreshToken))
-        .map(digest -> Query.query(Criteria.where(TOKEN_DIGEST).is(digest)))
-        .flatMap(
-            byDigest ->
-                mongoTemplate.updateFirst(
-                    byDigest, Update.update(REVOKED, true), RefreshTokenDocument.class))
+        .flatMap(refreshTokenRepository::revokeByTokenDigest)
         .then();
   }
 
   @Override
   public Mono<Void> revokeAll(Id userId) {
-    return mongoTemplate
-        .updateMulti(
-            Query.query(Criteria.where("userId").is(userId.value()).and(REVOKED).is(false)),
-            Update.update(REVOKED, true),
-            RefreshTokenDocument.class)
-        .then();
+    return refreshTokenRepository.revokeAllByUserId(userId.value()).then();
+  }
+
+  /** Completes with a value only when this call revoked the token; empty otherwise. */
+  private Mono<Long> revokeIfActive(String digest) {
+    return refreshTokenRepository
+        .revokeIfActive(digest, clock.instant())
+        .filter(revoked -> revoked == 1);
   }
 
   private Mono<IssuedToken> accessToken(User user, Instant now) {
@@ -108,7 +101,7 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
     return Mono.fromSupplier(refreshTokenGenerator::generate)
         .flatMap(
             rawToken ->
-                mongoTemplate
+                refreshTokenRepository
                     .insert(newSession(user, rawToken, now))
                     .map(saved -> new IssuedToken(rawToken, saved.expiresAt())));
   }
@@ -120,16 +113,6 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
         refreshTokenGenerator.digest(rawToken),
         now.plus(properties.jwt().refreshTokenValidity()),
         false);
-  }
-
-  private Query activeTokenWithDigest(String digest) {
-    return Query.query(
-        Criteria.where(TOKEN_DIGEST)
-            .is(digest)
-            .and(REVOKED)
-            .is(false)
-            .and("expiresAt")
-            .gt(clock.instant()));
   }
 
   private record IssuedToken(String value, Instant expiresAt) {
