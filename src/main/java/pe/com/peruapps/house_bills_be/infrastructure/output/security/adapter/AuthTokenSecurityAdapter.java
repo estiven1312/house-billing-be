@@ -47,6 +47,14 @@ public class AuthTokenSecurityAdapter implements AuthTokenPort {
                     tokens.getT2().expiresAt()));
   }
 
+  @Override
+  public Mono<Id> resolve(String refreshToken) {
+    return Mono.fromSupplier(() -> refreshTokenGenerator.digest(refreshToken))
+        .flatMap(digest -> refreshTokenRepository.findActiveByTokenDigest(digest, clock.instant()))
+        .map(session -> new Id(session.userId()))
+        .switchIfEmpty(Mono.error(InvalidRefreshTokenException::new));
+  }
+
   /** A refresh token can be used only once: the atomic revoke decides which caller wins. */
   @Override
   public Mono<Id> consume(String refreshToken) {

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 import java.nio.charset.StandardCharsets;
@@ -133,6 +134,37 @@ class AuthTokenSecurityAdapterTest {
 
     // when
     var result = adapter.consume("raw-token");
+
+    // then
+    StepVerifier.create(result).expectError(InvalidRefreshTokenException.class).verify();
+  }
+
+  @Test
+  void shouldResolveActiveRefreshTokenWithoutRevokingIt() {
+    // given
+    var digest = refreshTokenGenerator.digest("raw-token");
+    var document =
+        new RefreshTokenDocument("id", "user-1", digest, Clock.systemUTC().instant(), false);
+    when(refreshTokenRepository.findActiveByTokenDigest(eq(digest), any()))
+        .thenReturn(Mono.just(document));
+
+    // when
+    var result = adapter.resolve("raw-token");
+
+    // then
+    StepVerifier.create(result).expectNext(new Id("user-1")).verifyComplete();
+    verify(refreshTokenRepository, never()).revokeIfActive(any(), any());
+  }
+
+  @Test
+  void shouldRejectResolvingUnknownRevokedOrExpiredRefreshToken() {
+    // given
+    var digest = refreshTokenGenerator.digest("raw-token");
+    when(refreshTokenRepository.findActiveByTokenDigest(eq(digest), any()))
+        .thenReturn(Mono.empty());
+
+    // when
+    var result = adapter.resolve("raw-token");
 
     // then
     StepVerifier.create(result).expectError(InvalidRefreshTokenException.class).verify();

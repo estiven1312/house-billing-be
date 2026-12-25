@@ -12,6 +12,10 @@ public interface ReactiveRefreshTokenRepository
 
   Mono<RefreshTokenDocument> findByTokenDigest(String tokenDigest);
 
+  /** Finds the token only while it is neither revoked nor expired. */
+  @Query("{ 'tokenDigest': ?0, 'revoked': false, 'expiresAt': { '$gt': ?1 } }")
+  Mono<RefreshTokenDocument> findActiveByTokenDigest(String tokenDigest, Instant now);
+
   /**
    * Revokes the token only while it is still active, in a single atomic update. Returns 1 for
    * the one caller that wins, 0 when it was already used, revoked or expired.

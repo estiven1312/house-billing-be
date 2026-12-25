@@ -1,6 +1,9 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -22,32 +25,36 @@ import reactor.test.StepVerifier;
 @ExtendWith(MockitoExtension.class)
 class RefreshSessionUseCaseImplTest {
 
+  private static final AuthTokens NEW_TOKENS =
+      new AuthTokens("access", Instant.EPOCH, "new-refresh", Instant.EPOCH);
+
   @Mock private AuthTokenPort authTokenPort;
   @Mock private UserPort userPort;
   @InjectMocks private RefreshSessionUseCaseImpl refreshSessionUseCase;
 
   @Test
-  void shouldIssueNewTokensForActiveUser() {
+  void shouldRotateTokensForActiveUser() {
     // given
     var user = UserFixtures.tenant();
-    var tokens = new AuthTokens("access", Instant.EPOCH, "new-refresh", Instant.EPOCH);
-    when(authTokenPort.consume("refresh")).thenReturn(Mono.just(user.getId()));
+    when(authTokenPort.resolve("refresh")).thenReturn(Mono.just(user.getId()));
     when(userPort.findById(user.getId())).thenReturn(Mono.just(user));
-    when(authTokenPort.issue(user)).thenReturn(Mono.just(tokens));
+    when(authTokenPort.consume("refresh")).thenReturn(Mono.just(user.getId()));
+    when(authTokenPort.issue(user)).thenReturn(Mono.just(NEW_TOKENS));
 
     // when
     var result = refreshSessionUseCase.execute(new RefreshSessionCommand("refresh"));
 
     // then
     StepVerifier.create(result)
-        .assertNext(issued -> assertEquals(tokens, issued))
+        .assertNext(issued -> assertEquals(NEW_TOKENS, issued))
         .verifyComplete();
+    verify(authTokenPort, never()).revoke(any());
   }
 
   @Test
   void shouldPropagateInvalidRefreshToken() {
     // given
-    when(authTokenPort.consume("refresh"))
+    when(authTokenPort.resolve("refresh"))
         .thenReturn(Mono.error(new InvalidRefreshTokenException()));
 
     // when
@@ -62,7 +69,7 @@ class RefreshSessionUseCaseImplTest {
   void shouldRejectTokenOfDeletedUser() {
     // given
     var user = UserFixtures.tenant();
-    when(authTokenPort.consume("refresh")).thenReturn(Mono.just(user.getId()));
+    when(authTokenPort.resolve("refresh")).thenReturn(Mono.just(user.getId()));
     when(userPort.findById(user.getId())).thenReturn(Mono.empty());
 
     // when
@@ -70,14 +77,15 @@ class RefreshSessionUseCaseImplTest {
 
     // then
     StepVerifier.create(result).expectError(InvalidRefreshTokenException.class).verify();
+    verify(authTokenPort, never()).consume(any());
   }
 
   @Test
-  void shouldRejectBlockedUser() {
+  void shouldRejectBlockedUserWithoutUsingTheRefreshToken() {
     // given
     var user = UserFixtures.tenant();
     user.block();
-    when(authTokenPort.consume("refresh")).thenReturn(Mono.just(user.getId()));
+    when(authTokenPort.resolve("refresh")).thenReturn(Mono.just(user.getId()));
     when(userPort.findById(user.getId())).thenReturn(Mono.just(user));
 
     // when
@@ -85,5 +93,45 @@ class RefreshSessionUseCaseImplTest {
 
     // then
     StepVerifier.create(result).expectError(AccountBlockedException.class).verify();
+    verify(authTokenPort, never()).consume(any());
+    verify(authTokenPort, never()).issue(any());
+  }
+
+  @Test
+  void shouldRejectRefreshTokenUsedConcurrentlyWithoutIssuingTokens() {
+    // given
+    var user = UserFixtures.tenant();
+    when(authTokenPort.resolve("refresh")).thenReturn(Mono.just(user.getId()));
+    when(userPort.findById(user.getId())).thenReturn(Mono.just(user));
+    when(authTokenPort.consume("refresh"))
+        .thenReturn(Mono.error(new InvalidRefreshTokenException()));
+
+    // when
+    var result = refreshSessionUseCase.execute(new RefreshSessionCommand("refresh"));
+
+    // then
+    StepVerifier.create(result).expectError(InvalidRefreshTokenException.class).verify();
+    verify(authTokenPort, never()).issue(any());
+  }
+
+  @Test
+  void shouldRevokeNewRefreshTokenWhenUserIsBlockedDuringRefresh() {
+    // given
+    var activeUser = UserFixtures.tenant();
+    var blockedUser = UserFixtures.tenant();
+    blockedUser.block();
+    when(authTokenPort.resolve("refresh")).thenReturn(Mono.just(activeUser.getId()));
+    when(userPort.findById(activeUser.getId()))
+        .thenReturn(Mono.just(activeUser), Mono.just(blockedUser));
+    when(authTokenPort.consume("refresh")).thenReturn(Mono.just(activeUser.getId()));
+    when(authTokenPort.issue(activeUser)).thenReturn(Mono.just(NEW_TOKENS));
+    when(authTokenPort.revoke("new-refresh")).thenReturn(Mono.empty());
+
+    // when
+    var result = refreshSessionUseCase.execute(new RefreshSessionCommand("refresh"));
+
+    // then
+    StepVerifier.create(result).expectError(AccountBlockedException.class).verify();
+    verify(authTokenPort).revoke("new-refresh");
   }
 }

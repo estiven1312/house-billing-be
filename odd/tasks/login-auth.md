@@ -5,16 +5,20 @@ Objective: login handled by this API with account security measures (decision D1
 ## Specs
 
 - **S1 — Login.** `POST /api/v1/auth/login` with email + password returns an access token (JWT, ~15 min) and a refresh token (~7 days). Wrong email or password → 401 with a generic message.
-- **S2 — Refresh.** `POST /api/v1/auth/refresh` with a refresh token returns a new access token and a rotated refresh token; the old one is revoked. Unknown, expired or revoked token → 401.
+- **S2 — Refresh.** `POST /api/v1/auth/refresh` with a refresh token returns a new access token and a rotated refresh token; the old one is revoked. Unknown, expired or revoked token → 401. The refresh token is resolved without being used up, the user status is checked first (blocked/disabled → 403, token untouched), and the status is checked again after the new tokens are issued; if the user was blocked meanwhile, the new refresh token is revoked and the call fails with 403 (L14, M2).
 - **S3 — Logout.** `POST /api/v1/auth/logout` revokes the refresh token → 204 (idempotent).
 - **S4 — Password storage.** Passwords are hashed with BCrypt, never stored in plain text. Assumption: minimum length 8, validated as request input (web layer / bootstrap properties), not in the domain.
 - **S5 — Account status.** `ACTIVE` / `BLOCKED` / `DISABLED`. Blocked or disabled users cannot log in or refresh (→ 403).
 - **S6 — Block / unblock.** ADMIN-only `PATCH /api/v1/users/{id}/status` with `{"status": "BLOCKED" | "ACTIVE"}` → 204 (L5). Blocking revokes all refresh tokens of the user. An admin cannot block themselves.
-- **S7 — Lockout.** 5 consecutive failed logins lock the account for 15 minutes (→ 423 while locked). A successful login resets the counter. The limits are security configuration (`security.login.max-failed-attempts`, `security.login.lock-duration`), not domain (L7): `application.port.LoginAttemptPort`, attempts stored in MongoDB.
+- **S7 — Lockout.** 5 consecutive failed logins lock the account for 15 minutes. While locked, login answers 401 with the same generic message as wrong credentials, so a lock does not reveal that the account exists (L14, m1; assumption: replaces the earlier 423). A successful login resets the counter. The limits are security configuration (`security.login.max-failed-attempts`, `security.login.lock-duration`), not domain (L7): `application.port.LoginAttemptPort`, attempts stored in MongoDB.
 - **S8 — Authorization.** Every endpoint requires a valid access token except login, refresh and logout. Roles `ADMIN` / `TENANT` come from the token. `CurrentUserPort` resolves the logged-in user from the security context.
 - **S9 — User creation.** User decision: "Seed admin + admin creates (Recommended)" — on startup, create one ADMIN from environment variables if no admin exists; ADMIN-only `POST /api/v1/users` creates admins/tenants (→ 201; duplicate email → 409). No public sign-up.
 - **S10 — Persistence.** User statement: "remember, all persistence layer is mongodb". Collections `users` (unique email) and `refresh_tokens` (refresh tokens stored as SHA-256 digests).
 - **S12 — Tokens are not domain.** Refresh/access tokens are a technical session concern (L6): no token entity or port in `domain`; the application owns `AuthTokenPort`, implemented in `infrastructure.output.security`.
+- **S13 — No account enumeration (m1).** Every login attempt runs one password hash comparison, whether the email exists or not and whether the account is locked or not; unknown email, wrong password and locked account all return the same 401 body.
+- **S14 — Security errors as ProblemDetail (m4).** 401 (missing/invalid token) and 403 (insufficient role) from the security filter chain return `application/problem+json` bodies like every other error.
+- **S15 — No internal messages in 400 (m7).** `IllegalArgumentException` maps to 400 with the generic detail "Invalid request"; the original message is only logged.
+- **S16 — Login attempt history (pending decision, ADR draft).** User request: "create a collection of historical login_attemps, where you can save metadata such as geografical position (lat and long coordinates), time if trhey are available)". Together with m3 (`login_attempts` without TTL), decided in `docs/decisions/0001-login-attempt-retention-and-history-draft.md`.
 - **S11 — Architecture.** Functional routes + handlers (D9); hexagonal layering per `CLAUDE.md`. Rename `Role.TEENANT` → `TENANT` (no persisted data yet).
 
 ## Tasks
@@ -25,6 +29,13 @@ Objective: login handled by this API with account security measures (decision D1
 | T2 | S1–S7, S9 | inline | ✅ application: login, refresh session, logout, change user status, create user, bootstrap admin; `PasswordHasherPort` moved to application; stub adapters for new ports | T2 commit |
 | T3 | S1–S3, S6–S10, S12 | inline | ✅ infrastructure: Mongo adapters (users, refresh_tokens, login_attempts + indexes), BCrypt off event loop, HS256 JWT, SecurityWebFilterChain, functional routes + ProblemDetail errors, bootstrap admin runner, Email normalization | T3 commit |
 | T4 | all | delegated | ✅ independent verification: PASS WITH RESERVATIONS, no blocker; M1, M3, m5, m6 fixed with regression tests; rest recorded as follow-ups (L10) | verifier fix commit |
+
+| T5 | S2 | inline | ⏳ M2: refresh checks status before using the token and re-checks after issuing | |
+| T6 | S7, S13 | inline | ⏳ m1: constant password check, locked → generic 401 | |
+| T7 | S14 | inline | ⏳ m4: ProblemDetail for security 401/403 | |
+| T8 | S15 | inline | ⏳ m7: generic 400 detail | |
+| T9 | — | inline | ⏳ m2 (concurrent lockout burst) logged in the backlog | |
+| T10 | S16 | inline | ⏳ m3 + login history: ADR draft, waiting for user decision | |
 
 Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies).
 
@@ -43,3 +54,5 @@ Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies)
   Follow-ups not fixed: M2 refresh token consumed before status check/issue (a failed issue forces re-login; block-then-refresh race; blocked user's access token valid ≤15 min by design); m1 timing/423 account enumeration; m2 concurrent burst can exceed lockout limit; m3 `login_attempts` has no TTL; m4 security 401/403 bodies are not ProblemDetail; m7 `IllegalArgumentException` messages returned verbatim. Mongo behaviour untested (no Testcontainers).
 - **L11 (2026-12-20, user):** "this is not reactive code ... use reractive" → `AuthTokenSecurityAdapter` rewritten as composed pipelines (645a94c).
 - **L12 (2026-12-20, user):** "why not use ReactiveMongoRepository instead of mongotemplate ? and jwt should use a secret key to validate :)" → refresh tokens and login attempts now use `ReactiveMongoRepository` with `@Query` + `@Update` (atomic single-use revoke via `revokeIfActive` count, `$inc` counter with insert-on-first-failure and DuplicateKey retry). `ReactiveMongoTemplate` remains only for index creation. JWT already validated with the HMAC secret key (`SecurityConfig` jwtDecoder `withSecretKey`, issuer validator, secret ≥ 32 bytes) — no change. Tests caught a `thenReturn` bug that would have accepted a used token; fixed. 58 tests green.
+- **L13 (2026-12-25):** `ab53719` documented the flows in `docs/flows/`; `6e41799` made failed-login counting readable and documented its concurrency (m2 race kept as a known limitation).
+- **L14 (2026-12-25, user):** "M2 we have to fix it before pushing. m2 is not probably, put into the backlog. m1 fix it before pushing. m3, debate and find alternatives. m4, fix it. m7 fix it. 2 update. And also, create a collection of historical login_attemps, where you can save metadata such as geografical position (lat and long coordinates), time if trhey are available)" → T5–T10 added; S2, S7 rewritten; S13–S16 added.

@@ -110,9 +110,8 @@ sequenceDiagram
     participant U as UserPort
 
     C->>UC: refresh token
-    UC->>T: consume(token)
-    T->>T: findByTokenDigest(sha256(token))
-    T->>T: revokeIfActive(digest, now) — atomic, returns 1 or 0
+    UC->>T: resolve(token)
+    T->>T: findActiveByTokenDigest(sha256(token), now) — read only
     alt unknown, already used, revoked or expired
         T-->>C: 401
     end
@@ -122,13 +121,25 @@ sequenceDiagram
     end
     UC->>UC: user.ensureIsActive()
     alt BLOCKED or DISABLED
-        UC-->>C: 403
+        UC-->>C: 403 (refresh token left untouched)
+    end
+    UC->>T: consume(token)
+    T->>T: revokeIfActive(digest, now) — atomic, returns 1 or 0
+    alt used by a concurrent request
+        T-->>C: 401
     end
     UC->>T: issue(user) — new access + new refresh token
+    UC->>U: findById(userId) — second status check
+    alt blocked meanwhile
+        UC->>T: revoke(new refresh token)
+        UC-->>C: 403
+    end
     UC-->>C: 200 tokens
 ```
 
 **Rotation:** every refresh revokes the old refresh token and returns a new one. The conditional update `{tokenDigest, revoked: false, expiresAt > now} → revoked: true` lets exactly one of two concurrent requests win, so a refresh token works only once.
+
+**Blocking during a refresh:** blocking saves the status and then revokes every refresh token of the user. The second status check runs after the new refresh token is stored, so either it sees the block (and revokes the new token itself) or the block's revocation runs later and covers the new token. A blocked user never keeps a usable refresh token.
 
 ## Logout — `POST /api/v1/auth/logout`
 
@@ -183,6 +194,6 @@ Path rules (`SecurityConfig`):
 ## Known limitations
 
 - A blocked user's access token stays valid until it expires (≤ 15 min).
-- The refresh token is consumed before the user status is checked: if issuing new tokens fails, the user must log in again.
+- If issuing new tokens fails after the old refresh token was used up, the user must log in again.
 - Login is faster for unknown emails (no BCrypt), and `423` only happens for existing accounts, so account existence can be inferred.
 - `login_attempts` documents have no TTL.

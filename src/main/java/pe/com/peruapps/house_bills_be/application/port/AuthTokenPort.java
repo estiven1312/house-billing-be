@@ -15,6 +15,13 @@ public interface AuthTokenPort {
   Mono<AuthTokens> issue(User user);
 
   /**
+   * Returns the user id of an active refresh token without using it up. Signals {@link
+   * pe.com.peruapps.house_bills_be.application.exception.InvalidRefreshTokenException} when it is
+   * unknown, expired or revoked.
+   */
+  Mono<Id> resolve(String refreshToken);
+
+  /**
    * Validates and revokes a refresh token (rotation) and returns its user id. Signals {@link
    * pe.com.peruapps.house_bills_be.application.exception.InvalidRefreshTokenException} when it is
    * unknown, expired or revoked.
