@@ -45,7 +45,10 @@ public class ErrorResponseMapper {
           case UserNotFoundException _ -> problem(HttpStatus.NOT_FOUND, error.getMessage());
           case UserAlreadyExistsException _ -> problem(HttpStatus.CONFLICT, error.getMessage());
           case ResponseStatusException status -> problem(status.getStatusCode(), status.getReason());
-          case IllegalArgumentException _ -> problem(HttpStatus.BAD_REQUEST, error.getMessage());
+          case IllegalArgumentException invalid -> {
+            log.debug("Invalid argument in {} {}: {}", request.method(), request.path(), invalid.getMessage());
+            yield problem(HttpStatus.BAD_REQUEST, "Invalid request");
+          }
           case UnsupportedOperationException _ ->
               problem(HttpStatus.NOT_IMPLEMENTED, error.getMessage());
           default -> {

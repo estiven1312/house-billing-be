@@ -23,7 +23,7 @@ Errors raised anywhere in a handler are turned into RFC 9457 `application/proble
 
 | Error | Status |
 |-------|--------|
-| `RequestValidationException` (body constraints), `IllegalArgumentException`, malformed JSON | 400 |
+| `RequestValidationException` (body constraints), `IllegalArgumentException` (generic detail `Invalid request`; the message is only logged at debug), malformed JSON | 400 |
 | `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException`, `AccountLockedException` (same body as invalid credentials) | 401 |
 | `AccountBlockedException`, `ForbiddenOperationException`, `AccessDeniedException` | 403 |
 | `UserNotFoundException` | 404 |

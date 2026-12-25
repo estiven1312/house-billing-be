@@ -287,4 +287,17 @@ class AuthApiTest {
     org.junit.jupiter.api.Assertions.assertEquals(
         new ChangeUserStatusCommand(new Id("user-1"), UserStatus.BLOCKED), command.getValue());
   }
+
+  @Test
+  void shouldHideIllegalArgumentMessagesBehindGenericBadRequest() {
+    // given
+    when(loginUseCase.execute(any()))
+        .thenReturn(Mono.error(new IllegalArgumentException("Id must match ^[a-f0-9]{24}$")));
+
+    // when / then
+    client.post().uri("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(LOGIN_BODY).exchange()
+        .expectStatus().isBadRequest()
+        .expectBody().jsonPath("$.detail").isEqualTo("Invalid request");
+  }
 }
