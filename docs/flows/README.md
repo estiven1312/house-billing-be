@@ -25,10 +25,10 @@ Errors raised anywhere in a handler are turned into RFC 9457 `application/proble
 |-------|--------|
 | `RequestValidationException` (body constraints), `IllegalArgumentException`, malformed JSON | 400 |
 | `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException`, `AccountLockedException` (same body as invalid credentials) | 401 |
-| `AccountBlockedException`, `ForbiddenOperationException` | 403 |
+| `AccountBlockedException`, `ForbiddenOperationException`, `AccessDeniedException` | 403 |
 | `UserNotFoundException` | 404 |
 | `UserAlreadyExistsException` | 409 |
 | `UnsupportedOperationException` (e.g. stub adapters) | 501 |
 | anything else | 500 (logged) |
 
-Requests rejected by Spring Security before reaching a handler (missing/invalid token → 401, wrong role → 403) use Spring Security's default response, not a problem body.
+Requests rejected by Spring Security before reaching a handler use the same problem bodies through `SecurityProblemHandler`: missing or invalid token → 401 `Authentication required` (with `WWW-Authenticate: Bearer`), wrong role → 403 `Access denied`.

@@ -23,6 +23,7 @@ import org.springframework.security.oauth2.server.resource.authentication.Reacti
 import org.springframework.security.web.server.SecurityWebFilterChain;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 import pe.com.peruapps.house_bills_be.domain.enums.Role;
+import pe.com.peruapps.house_bills_be.infrastructure.input.web.SecurityProblemHandler;
 
 /** Stateless JWT security: tokens are issued by this API and signed with an HMAC secret. */
 @Configuration
@@ -34,7 +35,9 @@ public class SecurityConfig {
 
   @Bean
   public SecurityWebFilterChain securityWebFilterChain(
-      ServerHttpSecurity http, ReactiveJwtAuthenticationConverter jwtAuthenticationConverter) {
+      ServerHttpSecurity http,
+      ReactiveJwtAuthenticationConverter jwtAuthenticationConverter,
+      SecurityProblemHandler securityProblemHandler) {
     return http.csrf(ServerHttpSecurity.CsrfSpec::disable)
         .httpBasic(ServerHttpSecurity.HttpBasicSpec::disable)
         .formLogin(ServerHttpSecurity.FormLoginSpec::disable)
@@ -53,9 +56,17 @@ public class SecurityConfig {
                     .hasRole(Role.ADMIN.name())
                     .anyExchange()
                     .authenticated())
+        .exceptionHandling(
+            exceptions ->
+                exceptions
+                    .authenticationEntryPoint(securityProblemHandler)
+                    .accessDeniedHandler(securityProblemHandler))
         .oauth2ResourceServer(
             resourceServer ->
-                resourceServer.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                resourceServer
+                    .authenticationEntryPoint(securityProblemHandler)
+                    .accessDeniedHandler(securityProblemHandler)
+                    .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
         .build();
   }
 

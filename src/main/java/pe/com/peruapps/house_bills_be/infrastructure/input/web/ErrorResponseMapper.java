@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.server.ServerRequest;
@@ -38,6 +39,7 @@ public class ErrorResponseMapper {
           case AccountLockedException _ ->
               problem(HttpStatus.UNAUTHORIZED, new InvalidCredentialsException().getMessage());
           case AuthenticationException _ -> problem(HttpStatus.UNAUTHORIZED, "Authentication required");
+          case AccessDeniedException _ -> problem(HttpStatus.FORBIDDEN, "Access denied");
           case AccountBlockedException _, ForbiddenOperationException _ ->
               problem(HttpStatus.FORBIDDEN, error.getMessage());
           case UserNotFoundException _ -> problem(HttpStatus.NOT_FOUND, error.getMessage());

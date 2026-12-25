@@ -168,11 +168,30 @@ class AuthApiTest {
   }
 
   @Test
-  void shouldRequireTokenForProtectedEndpoints() {
+  void shouldRequireTokenForProtectedEndpointsWithProblemBody() {
     // when / then
     client.post().uri("/api/v1/users").contentType(MediaType.APPLICATION_JSON)
         .bodyValue(CREATE_USER_BODY).exchange()
-        .expectStatus().isUnauthorized();
+        .expectStatus().isUnauthorized()
+        .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .expectHeader().valueEquals(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+        .expectBody()
+        .jsonPath("$.status").isEqualTo(401)
+        .jsonPath("$.detail").isEqualTo("Authentication required")
+        .jsonPath("$.instance").isEqualTo("/api/v1/users");
+    verifyNoInteractions(createUserUseCase);
+  }
+
+  @Test
+  void shouldRejectInvalidTokenWithProblemBody() {
+    // when / then
+    client.post().uri("/api/v1/users").header(HttpHeaders.AUTHORIZATION, "Bearer not-a-jwt")
+        .contentType(MediaType.APPLICATION_JSON).bodyValue(CREATE_USER_BODY).exchange()
+        .expectStatus().isUnauthorized()
+        .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .expectBody()
+        .jsonPath("$.status").isEqualTo(401)
+        .jsonPath("$.detail").isEqualTo("Authentication required");
     verifyNoInteractions(createUserUseCase);
   }
 
@@ -181,7 +200,11 @@ class AuthApiTest {
     // when / then
     client.post().uri("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.TENANT))
         .contentType(MediaType.APPLICATION_JSON).bodyValue(CREATE_USER_BODY).exchange()
-        .expectStatus().isForbidden();
+        .expectStatus().isForbidden()
+        .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .expectBody()
+        .jsonPath("$.status").isEqualTo(403)
+        .jsonPath("$.detail").isEqualTo("Access denied");
     verifyNoInteractions(createUserUseCase);
   }
 
