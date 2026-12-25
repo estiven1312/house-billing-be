@@ -24,11 +24,10 @@ Errors raised anywhere in a handler are turned into RFC 9457 `application/proble
 | Error | Status |
 |-------|--------|
 | `RequestValidationException` (body constraints), `IllegalArgumentException`, malformed JSON | 400 |
-| `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException` | 401 |
+| `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException`, `AccountLockedException` (same body as invalid credentials) | 401 |
 | `AccountBlockedException`, `ForbiddenOperationException` | 403 |
 | `UserNotFoundException` | 404 |
 | `UserAlreadyExistsException` | 409 |
-| `AccountLockedException` | 423 |
 | `UnsupportedOperationException` (e.g. stub adapters) | 501 |
 | anything else | 500 (logged) |
 

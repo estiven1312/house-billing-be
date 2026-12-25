@@ -35,8 +35,9 @@ public class ErrorResponseMapper {
           }
           case InvalidCredentialsException _, InvalidRefreshTokenException _ ->
               problem(HttpStatus.UNAUTHORIZED, error.getMessage());
+          case AccountLockedException _ ->
+              problem(HttpStatus.UNAUTHORIZED, new InvalidCredentialsException().getMessage());
           case AuthenticationException _ -> problem(HttpStatus.UNAUTHORIZED, "Authentication required");
-          case AccountLockedException _ -> problem(HttpStatus.LOCKED, error.getMessage());
           case AccountBlockedException _, ForbiddenOperationException _ ->
               problem(HttpStatus.FORBIDDEN, error.getMessage());
           case UserNotFoundException _ -> problem(HttpStatus.NOT_FOUND, error.getMessage());

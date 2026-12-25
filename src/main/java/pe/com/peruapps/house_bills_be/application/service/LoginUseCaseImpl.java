@@ -23,21 +23,31 @@ public class LoginUseCaseImpl implements LoginUseCase {
   private final LoginAttemptPort loginAttemptPort;
   private final AuthTokenPort authTokenPort;
 
+  /**
+   * Every attempt costs exactly one password comparison and every rejection looks the same, so the
+   * response does not reveal whether the email exists or the account is locked.
+   */
   @Override
   public Mono<AuthTokens> execute(LoginCommand command) {
     return Mono.fromCallable(() -> new Email(command.email()))
-        .onErrorMap(IllegalArgumentException.class, error -> new InvalidCredentialsException())
+        .onErrorResume(IllegalArgumentException.class, malformedEmail -> Mono.empty())
         .flatMap(userPort::findByEmail)
-        .switchIfEmpty(Mono.error(InvalidCredentialsException::new))
-        .flatMap(user -> authenticate(user, command.password()));
+        .flatMap(user -> authenticate(user, command.password()))
+        .switchIfEmpty(Mono.defer(() -> rejectUnknownEmail(command.password())));
   }
 
-  /** Lockout is checked before the password; account status only after a correct password. */
+  /** The lock is checked after the password so locked accounts take the same time to answer. */
   private Mono<AuthTokens> authenticate(User user, String password) {
-    return loginAttemptPort
-        .ensureNotLocked(user.getId())
-        .then(Mono.defer(() -> passwordHasherPort.matches(password, user.getPasswordHash())))
+    return passwordHasherPort
+        .matches(password, user.getPasswordHash())
+        .flatMap(matches -> loginAttemptPort.ensureNotLocked(user.getId()).thenReturn(matches))
         .flatMap(matches -> matches ? onValidPassword(user) : onInvalidPassword(user));
+  }
+
+  private Mono<AuthTokens> rejectUnknownEmail(String password) {
+    return passwordHasherPort
+        .compareWithDecoy(password)
+        .then(Mono.error(InvalidCredentialsException::new));
   }
 
   private Mono<AuthTokens> onValidPassword(User user) {

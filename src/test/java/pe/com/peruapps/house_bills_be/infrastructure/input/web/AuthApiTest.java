@@ -131,7 +131,7 @@ class AuthApiTest {
   }
 
   @Test
-  void shouldAnswerLockedWhileAccountIsLocked() {
+  void shouldAnswerLikeInvalidCredentialsWhileAccountIsLocked() {
     // given
     when(loginUseCase.execute(any()))
         .thenReturn(Mono.error(new AccountLockedException(Instant.now())));
@@ -139,7 +139,8 @@ class AuthApiTest {
     // when / then
     client.post().uri("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
         .bodyValue(LOGIN_BODY).exchange()
-        .expectStatus().isEqualTo(423);
+        .expectStatus().isUnauthorized()
+        .expectBody().jsonPath("$.detail").isEqualTo("Invalid email or password");
   }
 
   @Test

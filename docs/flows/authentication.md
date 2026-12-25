@@ -35,13 +35,14 @@ sequenceDiagram
     H->>UC: LoginCommand
     UC->>U: findByEmail (normalized lower case)
     alt unknown or malformed email
+        UC->>PH: compareWithDecoy(password) [boundedElastic]
         UC-->>C: 401 Invalid email or password
     end
+    UC->>PH: matches(password, hash) [boundedElastic]
     UC->>LA: ensureNotLocked(userId)
     alt locked
-        UC-->>C: 423 Locked
+        UC-->>C: 401 Invalid email or password
     end
-    UC->>PH: matches(password, hash) [boundedElastic]
     alt wrong password
         UC->>LA: registerFailure (atomic $inc, lock at limit)
         UC-->>C: 401 Invalid email or password
@@ -70,7 +71,7 @@ Response:
 }
 ```
 
-Order matters: the lock is checked **before** the password (a locked account cannot be guessed), and the account status only **after** a correct password (a wrong guess never reveals that an account is blocked).
+**No account enumeration:** every attempt costs exactly one BCrypt comparison (against a decoy hash when the email is unknown or malformed), and unknown email, wrong password and locked account all answer the same `401` body. A locked account is still rejected even with the correct password. The account status is checked only **after** a correct password, so a wrong guess never reveals that an account is blocked.
 
 ## Lockout
 
@@ -94,7 +95,7 @@ Configured in `security.login` (not a business rule):
 | Counter exists (e.g. 3) | both requests run `$inc`, which MongoDB applies atomically: 4, then 5 | nothing lost; both may set the lock, which is harmless |
 | First failure, no counter | both `$inc` match nothing; both insert `{_id: user, failedAttempts: 1}`; the unique `_id` accepts one, the other gets `DuplicateKeyException` and runs `$inc` instead | count = 2, correct |
 
-Not covered: the lock is checked before the password, so a burst of simultaneous requests sent just before the limit can all be checked before the lock is written.
+Not covered: the lock is checked before the failure is recorded, so a burst of simultaneous requests sent just before the limit can all be checked before the lock is written.
 
 ## Refresh — `POST /api/v1/auth/refresh`
 
@@ -195,5 +196,4 @@ Path rules (`SecurityConfig`):
 
 - A blocked user's access token stays valid until it expires (≤ 15 min).
 - If issuing new tokens fails after the old refresh token was used up, the user must log in again.
-- Login is faster for unknown emails (no BCrypt), and `423` only happens for existing accounts, so account existence can be inferred.
 - `login_attempts` documents have no TTL.

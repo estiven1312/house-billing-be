@@ -1,6 +1,8 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -63,22 +65,28 @@ class LoginUseCaseImplTest {
   void shouldRejectUnknownEmailWithInvalidCredentials() {
     // given
     when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.empty());
+    when(passwordHasherPort.compareWithDecoy(PASSWORD)).thenReturn(Mono.empty());
 
     // when
     var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(InvalidCredentialsException.class).verify();
+    verify(passwordHasherPort).compareWithDecoy(PASSWORD);
   }
 
   @Test
   void shouldRejectMalformedEmailWithInvalidCredentials() {
+    // given
+    when(passwordHasherPort.compareWithDecoy(PASSWORD)).thenReturn(Mono.empty());
+
     // when
     var result = loginUseCase.execute(new LoginCommand("not-an-email", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(InvalidCredentialsException.class).verify();
     verifyNoInteractions(userPort);
+    verify(passwordHasherPort).compareWithDecoy(PASSWORD);
   }
 
   @Test
@@ -100,10 +108,11 @@ class LoginUseCaseImplTest {
   }
 
   @Test
-  void shouldRejectLockedAccountWithoutCheckingPassword() {
+  void shouldRejectLockedAccountEvenWithValidPasswordAfterCheckingIt() {
     // given
     var user = UserFixtures.tenant();
     when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.just(user));
+    when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(true));
     when(loginAttemptPort.ensureNotLocked(user.getId()))
         .thenReturn(Mono.error(new AccountLockedException(Instant.EPOCH)));
 
@@ -112,7 +121,9 @@ class LoginUseCaseImplTest {
 
     // then
     StepVerifier.create(result).expectError(AccountLockedException.class).verify();
-    verifyNoInteractions(passwordHasherPort, authTokenPort);
+    verify(passwordHasherPort).matches(PASSWORD, PASSWORD_HASH);
+    verify(loginAttemptPort, never()).reset(any());
+    verifyNoInteractions(authTokenPort);
   }
 
   @Test
