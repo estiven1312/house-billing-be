@@ -25,6 +25,7 @@
 | 21 | `property-management` | P1 | No | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin create, list and search, edit and deactivate their own properties, with soft delete. | [brief](features/021-property-management.md) |
 | 22 | `tenant-registration` | P1 | No | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin register tenants on a property (an existing user or a new tenant user), then list and edit them. | [brief](features/022-tenant-registration.md) |
 | 23 | `billing-period-admin-api` | P1 | No | 5 | Backend | ⬜ Pending | ⬜ Pending | Give the property admin the billing period screens: list of periods, period detail with readings, verification, fees and payments, a dashboard summary, and running the split. | [brief](features/023-billing-period-admin-api.md) |
+| 24 | `username-login` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | Usernames generated from the name and the property let several tenants share one email; login switches from email to username. | [brief](features/024-username-login.md) |
 
 ## Column legend
 
@@ -44,6 +45,10 @@
 **Feature 9 → Feature 8** (still pending)
 
 `bill-invoice-ai-extraction` fills the values that `bill-invoice-upload` stores, on the file it uploads.
+
+**Feature 22 → Feature 24** (still pending)
+
+`tenant-registration` creates a new account on every registration, with the username `username-login` generates; it needs emails that are no longer unique.
 
 ### Recommended implementation order
 
@@ -67,6 +72,7 @@ Priority tier first (P1 before P2 before P3), then hard dependencies, then featu
 - `opening-reading-correction` (#18) — P1; extends #12 (contract opening readings) and #16 (reading history).
 - `feature-flags` (#20) — P1; needs #5 (platform admin role); unblocks #3 AC4f, #6 sending, #9 and #19.
 - `property-management` (#21) — P1; unblocked; first admin screen, before #22 and #12.
-- `tenant-registration` (#22) — P1; after #21; needed by #12, #15 and the tenant pages.
+- `username-login` (#24) — P1; unblocked; breaks the login contract (frontend must update); needed by #22.
+- `tenant-registration` (#22) — P1; after #21 and #24; needed by #12, #15 and the tenant pages.
 - `billing-period-admin-api` (#23) — P1; after #16 (verification) and #7; runs the split.
 - `meter-reading-recognition` (#19) — P2; after #16 (meter photo), #17 (file storage) and the feature flags of ADR 0006.
