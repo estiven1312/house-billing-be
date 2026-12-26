@@ -52,7 +52,7 @@ import reactor.core.publisher.Mono;
 @SpringBootTest(properties = "security.jwt.secret=test-secret-key-with-at-least-32-bytes!!")
 class TenantApiTest {
 
-  private static final String PASSWORD = "Kp7mWx3QzR9tNb4H";
+  private static final String PASSWORD = "generated-for-tests";
   private static final String BODY = """
       {"name": "Ana", "lastName": "Perez", "email": "ana@mail.com", "phoneNumber": "+51987654321",
        "documentType": "NATIONAL_ID", "documentNumber": "12345678", "moveInDate": "2026-12-01"}

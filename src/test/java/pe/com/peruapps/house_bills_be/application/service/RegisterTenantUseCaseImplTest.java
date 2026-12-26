@@ -53,7 +53,7 @@ import reactor.test.StepVerifier;
 @ExtendWith(MockitoExtension.class)
 class RegisterTenantUseCaseImplTest {
 
-  private static final String GENERATED_PASSWORD = "Kp7mWx3QzR9tNb4H";
+  private static final String GENERATED_PASSWORD = "generated-for-tests";
 
   @Mock private CurrentUserPort currentUserPort;
   @Mock private PropertyPort propertyPort;
