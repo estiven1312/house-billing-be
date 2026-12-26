@@ -22,7 +22,6 @@
 | 18 | `opening-reading-correction` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin set opening meter readings on a first contract and correct the previous reading of an open period, so earlier consumption is not billed. | [brief](features/018-opening-reading-correction.md) |
 | 19 | `meter-reading-recognition` | P2 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | Read the meter value from the uploaded photo behind the METER_OCR feature flag, pre-filling an editable reading; verification and closed-period rules still apply. | [brief](features/019-meter-reading-recognition.md) |
 | 20 | `feature-flags` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | Let the platform admin turn features on or off per property (OCR, AI extraction, downloads, email, WhatsApp) and expose the active ones to the frontend through GET /me/capabilities. | [brief](features/020-feature-flags.md) |
-| 21 | `property-management` | P1 | No | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin create, list and search, edit and deactivate their own properties, with soft delete. | [brief](features/021-property-management.md) |
 | 22 | `tenant-registration` | P1 | No | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin register tenants on a property (an existing user or a new tenant user), then list and edit them. | [brief](features/022-tenant-registration.md) |
 | 23 | `billing-period-admin-api` | P1 | No | 5 | Backend | ⬜ Pending | ⬜ Pending | Give the property admin the billing period screens: list of periods, period detail with readings, verification, fees and payments, a dashboard summary, and running the split. | [brief](features/023-billing-period-admin-api.md) |
 | 24 | `username-login` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | Usernames generated from the name and the property let several tenants share one email; login switches from email to username. | [brief](features/024-username-login.md) |
@@ -71,8 +70,7 @@ Priority tier first (P1 before P2 before P3), then hard dependencies, then featu
 - `file-storage` (#17) — P1; unblocked; best before #3, #8, #12 and #16, which store files through it.
 - `opening-reading-correction` (#18) — P1; extends #12 (contract opening readings) and #16 (reading history).
 - `feature-flags` (#20) — P1; needs #5 (platform admin role); unblocks #3 AC4f, #6 sending, #9 and #19.
-- `property-management` (#21) — P1; unblocked; first admin screen, before #22 and #12.
 - `username-login` (#24) — P1; unblocked; breaks the login contract (frontend must update); needed by #22.
-- `tenant-registration` (#22) — P1; after #21 and #24; needed by #12, #15 and the tenant pages.
+- `tenant-registration` (#22) — P1; after #24 (#21 implemented); needed by #12, #15 and the tenant pages.
 - `billing-period-admin-api` (#23) — P1; after #16 (verification) and #7; runs the split.
 - `meter-reading-recognition` (#19) — P2; after #16 (meter photo), #17 (file storage) and the feature flags of ADR 0006.
