@@ -205,6 +205,34 @@ class TenantApiTest {
   }
 
   @Test
+  void aRoleUserNamePasswordAndUserIdInTheBodyAreIgnoredByTheRegistration() {
+    // given
+    when(registerTenantUseCase.execute(any()))
+        .thenReturn(Mono.just(new RegisteredTenant(tenant, user, PASSWORD, List.of())));
+
+    // when / then: the account is the generated TENANT one, not what the body asked for
+    post().bodyValue("""
+        {"name": "Ana", "lastName": "Perez", "email": "ana@mail.com", "phoneNumber": "+51987654321",
+         "documentType": "NATIONAL_ID", "documentNumber": "12345678", "moveInDate": "2026-12-01",
+         "role": "ADMIN", "userName": "root", "password": "x", "userId": "u"}
+        """).exchange().expectStatus().isCreated()
+        .expectBody().jsonPath("$.userName").isEqualTo("aperez-ab12").jsonPath("$.userId").isEqualTo(user.getId().value());
+    assertEquals(Role.TENANT, user.getRole());
+  }
+
+  @Test
+  void aDocumentWithSpacesIsTheSameDocumentAndAnswersConflict() {
+    // given
+    when(registerTenantUseCase.execute(new RegisterTenantCommand(
+            propertyId, "Ana", "Perez", "ana@mail.com", "+51987654321", TypeIdentifierDocument.NATIONAL_ID,
+            " 12345678 ", LocalDate.of(2026, 12, 1), null)))
+        .thenReturn(Mono.error(new TenantAlreadyRegisteredException()));
+
+    // when / then
+    post().bodyValue(BODY.replace("\"12345678\"", "\" 12345678 \"")).exchange().expectStatus().isEqualTo(409);
+  }
+
+  @Test
   void theListShowsEachTenantWithItsDocumentDatesAndStatus() {
     // given
     when(listTenantsUseCase.execute(propertyId)).thenReturn(Flux.just(new TenantDetails(tenant, user)));

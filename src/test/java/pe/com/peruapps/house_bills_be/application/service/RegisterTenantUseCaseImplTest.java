@@ -174,6 +174,33 @@ class RegisterTenantUseCaseImplTest {
   }
 
   @Test
+  void aCancelledRegistrationDeletesTheNewAccount() {
+    // given
+    when(tenantPort.save(any(Tenant.class))).thenReturn(Mono.never());
+
+    // when
+    var subscriber = StepVerifier.create(useCase.execute(command("Ana", null))).thenAwait().thenCancel();
+    subscriber.verify(java.time.Duration.ofSeconds(2));
+
+    // then
+    var created = ArgumentCaptor.forClass(User.class);
+    verify(userPort).save(created.capture());
+    verify(userPort).deleteById(created.getValue().getId());
+  }
+
+  @Test
+  void aConcurrentDuplicateRejectedByTheTenantSaveAnswersConflictAndDeletesTheAccount() {
+    // given
+    when(tenantPort.save(any(Tenant.class))).thenReturn(Mono.error(new TenantAlreadyRegisteredException()));
+
+    // when / then
+    StepVerifier.create(useCase.execute(command("Ana", null))).verifyError(TenantAlreadyRegisteredException.class);
+    var created = ArgumentCaptor.forClass(User.class);
+    verify(userPort).save(created.capture());
+    verify(userPort).deleteById(created.getValue().getId());
+  }
+
+  @Test
   void aFailedAccountDeletionDoesNotHideTheOriginalError() {
     // given
     when(tenantPort.save(any(Tenant.class))).thenReturn(Mono.error(new IllegalStateException("db down")));

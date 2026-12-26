@@ -74,6 +74,8 @@ sequenceDiagram
 - **Password:** `PasswordGeneratorPort` (`SecureRandomPasswordAdapter`) generates 20 characters from a readable alphabet (no `0 O 1 l I`), well under the 72 bytes BCrypt uses. `CreateUserUseCaseImpl` hashes it; the plain text exists only in the response. It is never logged, stored, or part of any `toString` (`RegisteredTenant`, `RegisterTenantResponse`, `CreateUserCommand`). The response cannot be retrieved again.
 - **Compensation (no MongoDB transactions):** if the tenant cannot be saved after the account was created, the account is deleted (`UserPort.deleteById`) and the original error is returned. If that deletion fails too, it is logged and the original error still wins; the orphan account needs a manual clean-up.
 - **Document:** the same type and number may be an active tenant of a property only once (trimmed). Another property, or an inactive tenant, does not conflict.
+- **Unique index (race):** the Flamingock change `unique-active-tenant-document` (`_0005__UniqueActiveTenantDocument`) creates a unique index on `(propertyId, identifierDocumentType, identifierDocumentNumber)` that only covers tenants with `active: true`. Two concurrent registrations of one document can both pass the query, but only one tenant is saved: the other save fails with `DuplicateKeyException`, which `TenantPersistenceAdapter.save` maps to `TenantAlreadyRegisteredException`. The registration then answers 409 and the compensation deletes the account it created. A PUT that creates a duplicate answers 409 the same way. If active duplicates already exist, the change fails with a message naming one of them and changes nothing; fix them by hand and run it again.
+- **Cancellation:** if the client disconnects (the subscription is cancelled) after the account was created and before the tenant is saved, the account is deleted too. The cleanup is logged without the password.
 - **Dates:** the move-in date is required; a move-out date before it is rejected.
 - **Open periods:** `openPeriodsWithoutTenant` lists every period of the property's bills that is not `COMPLETED`. Nobody is added automatically (feature 15 decides).
 
@@ -85,7 +87,8 @@ sequenceDiagram
 
 | Status | When | `detail` |
 |--------|------|----------|
-| 400 | body field missing or blank, an unknown `documentType` or a malformed date | per-field `errors`, or `Invalid request` |
+| 400 | body field missing or blank | per-field `errors` |
+| 400 | an unknown `documentType` or a malformed date | `Failed to read HTTP message` |
 | 400 | invalid email or phone | `Invalid request` |
 | 400 | rule violation | `The tenant name is required`, `The tenant last name is required`, `The tenant document type is required`, `The tenant document number is required`, `The move-in date is required`, `The move-out date cannot be before the move-in date` |
 | 401 | no or invalid token | `Authentication required` |
@@ -101,7 +104,7 @@ sequenceDiagram
 | `tenants` | `propertyId`, `userId`, `active`, `moveInDate`, `moveOutDate`, `identifierDocumentType`, `identifierDocumentNumber` |
 | `users` | the new TENANT account (see [user-management.md](user-management.md)) |
 
-The duplicate document check is a query, not a unique index: two concurrent registrations of the same document can both pass it.
+The duplicate document check is a query backed by the partial unique index described above, so concurrent duplicates cannot both be saved.
 
 ## Out of scope
 

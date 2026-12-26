@@ -20,9 +20,9 @@ Branch: `feature/tenant-registration` (from `develop`). Delivery: `ask-on-risk`,
 ## Tasks
 | ID | Specs | Route | Status | Commit |
 |---|---|---|---|---|
-| T1 | S1, S5, S7, S8, S9 | delegated (context backstop) | ⬜ | |
-| T2 | S2, S3, S4, S6 | delegated (same writer) | ⬜ | |
-| T3 | S10 | delegated (same writer) | ⬜ | |
+| T1 | S1, S5, S7, S8, S9 | delegated (context backstop) | ✅ | 9f4bd48, fix commit |
+| T2 | S2, S3, S4, S6, S11 | delegated (same writer) | ✅ | 9f4bd48 |
+| T3 | S10 | delegated (same writer) | ✅ | bcdb9e6 |
 
 Risk: item 2 (creates credentials and accounts), item 1 (compensating delete of a stored account), item 3 (new public API). Independent verifier required.
 
@@ -32,3 +32,5 @@ Risk: item 2 (creates credentials and accounts), item 1 (compensating delete of 
 - **L3 (2026-12-26):** Route: one bounded writer for T1-T3 because the parent session is past the long-session context backstop. Feature 24 merged (PR 17), so S1/S9 reuse `UsernameAssigner.assign(name, lastName, Optional.of(propertyId))`.
 - **L4 (2026-12-26, user):** "Add all as described" for the frontend gaps: S11 added (tenant list and get carry the email); sent to the writer.
 - **L5 (writer evidence):** RED: `compileTestJava` failed with 62 errors before any production class existed (RegisterTenantUseCaseImplTest, TenantApiTest, ...). GREEN: `./gradlew check` BUILD SUCCESSFUL, 292 tests, 0 failures. Redocly lint valid (21 pre-existing style warnings). S11 covered by TenantApiTest list and get (`email`).
+- **L6 (verifier blockers, writer evidence):** (1) concurrent duplicates: Flamingock change `_0005__UniqueActiveTenantDocument` (unique partial index on propertyId, identifierDocumentType, identifierDocumentNumber where active is true; fails with a clear message when active duplicates exist); `TenantPersistenceAdapter.save` maps `DuplicateKeyException` to `TenantAlreadyRegisteredException` (409 plus the compensating delete). (2) cancellation: `doOnCancel` deletes the new account. RED: `RegisterTenantUseCaseImplTest.aCancelledRegistrationDeletesTheNewAccount` failed with WantedButNotInvoked before the fix. Regression tests added in RegisterTenantUseCaseImplTest, TenantPersistenceAdaptersTest, TenantApiTest and UniqueActiveTenantDocumentTest.
+- **L7 (2026-12-26):** Recheck of the blocker only: 8 parallel identical POSTs against a throwaway mongo:7 gave 1×201 and 7×409, with 1 tenant and 1 TENANT account stored (the losers' accounts were deleted). The partial unique index is present. No password in the app log. `./gradlew check` green (298 tests).

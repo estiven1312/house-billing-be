@@ -105,7 +105,10 @@ public class RegisterTenantUseCaseImpl implements RegisterTenantUseCase {
                     .map(tenant -> new RegisteredTenant(tenant, user, password, openPeriods)));
   }
 
-  /** Compensation: an account without a tenant is removed, and the original error survives. */
+  /**
+   * Compensation: an account without a tenant is removed, on an error (which survives) and when the
+   * subscriber cancels before the tenant is saved.
+   */
   private Mono<Tenant> saveTenant(RegisterTenantCommand command, Property property, User user) {
     return Mono.fromCallable(
             () ->
@@ -118,7 +121,8 @@ public class RegisterTenantUseCaseImpl implements RegisterTenantUseCase {
                     command.documentNumber(),
                     command.documentType()))
         .flatMap(tenantPort::save)
-        .onErrorResume(error -> deleteAccount(user).then(Mono.error(error)));
+        .onErrorResume(error -> deleteAccount(user).then(Mono.error(error)))
+        .doOnCancel(() -> deleteAccount(user).subscribe());
   }
 
   private Mono<Void> deleteAccount(User user) {
