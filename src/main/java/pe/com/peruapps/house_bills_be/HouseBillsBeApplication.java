@@ -20,8 +20,20 @@ public class HouseBillsBeApplication {
   public static void main(String[] args) {
     try {
       SpringApplication.run(HouseBillsBeApplication.class, args);
-    } catch (RuntimeException startupFailure) {
+    } catch (RuntimeException error) {
+      if (!isStartupFailure(error)) {
+        throw error;
+      }
       System.exit(1);
     }
+  }
+
+  /**
+   * Devtools restarts the application by throwing its {@code SilentExitException} from the main
+   * thread; that must reach devtools instead of ending the process. Matched by name because
+   * devtools is a development-only dependency.
+   */
+  static boolean isStartupFailure(RuntimeException error) {
+    return !error.getClass().getSimpleName().equals("SilentExitException");
   }
 }
