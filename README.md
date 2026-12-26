@@ -47,6 +47,10 @@ src/main/java/pe/com/peruapps/house_bills_be/
 
 Dependencies point inward only: `infrastructure -> application -> domain`.
 
+## Documentation
+
+- [Request flows](docs/flows/README.md): authentication, user management, property search, monthly billing period.
+
 ## Requirements
 
 - JDK 26+

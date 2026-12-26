@@ -1,34 +1,29 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
+import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
-import lombok.Setter;
 import pe.com.peruapps.house_bills_be.domain.enums.Role;
+import pe.com.peruapps.house_bills_be.domain.enums.UserStatus;
+import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
+import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.vo.Email;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.domain.vo.PhoneNumber;
 
-import java.util.Objects;
-
 @Getter
-@Setter
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class User {
-  @EqualsAndHashCode.Include private Id id;
 
-  private String name;
-
-  private String lastName;
-
-  private Email email;
-
-  private String userName;
-
-  private PhoneNumber phoneNumber;
-
-  private String password;
-
-  private Role rol;
+  @EqualsAndHashCode.Include private final Id id;
+  private final String name;
+  private final String lastName;
+  private final Email email;
+  private final String userName;
+  private final PhoneNumber phoneNumber;
+  private final String passwordHash;
+  private final Role role;
+  private UserStatus status;
 
   private User(
       Id id,
@@ -37,27 +32,32 @@ public class User {
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    this.id = id;
-    setName(name);
-    setLastName(lastName);
-    setEmail(email);
-    setPhoneNumber(phoneNumber);
-    this.userName = Objects.requireNonNull(userName, "Username cannot be null");
-    this.password = Objects.requireNonNull(password, "Password cannot be null");
-    this.rol = Objects.requireNonNull(rol, "Role cannot be null");
+      String passwordHash,
+      Role role,
+      UserStatus status) {
+    this.id = Objects.requireNonNull(id, "Id cannot be null");
+    this.name = requireText(name, "Name");
+    this.lastName = requireText(lastName, "Last name");
+    this.email = Objects.requireNonNull(email, "Email cannot be null");
+    this.userName = requireText(userName, "Username");
+    this.phoneNumber = Objects.requireNonNull(phoneNumber, "Phone number cannot be null");
+    this.passwordHash = requireText(passwordHash, "Password hash");
+    this.role = Objects.requireNonNull(role, "Role cannot be null");
+    this.status = Objects.requireNonNull(status, "Status cannot be null");
   }
 
+  /** Creates a new active user. The password must already be hashed. */
   public static User createUser(
       String name,
       String lastName,
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    return new User(Id.generate(), name, lastName, email, userName, phoneNumber, password, rol);
+      String passwordHash,
+      Role role) {
+    return new User(
+        Id.generate(), name, lastName, email, userName, phoneNumber, passwordHash, role,
+        UserStatus.ACTIVE);
   }
 
   public static User reconstituteUser(
@@ -67,34 +67,38 @@ public class User {
       Email email,
       String userName,
       PhoneNumber phoneNumber,
-      String password,
-      Role rol) {
-    return new User(id, name, lastName, email, userName, phoneNumber, password, rol);
+      String passwordHash,
+      Role role,
+      UserStatus status) {
+    return new User(
+        id, name, lastName, email, userName, phoneNumber, passwordHash, role, status);
   }
 
-  private void setName(String name) {
-    if (name == null || name.isBlank()) {
-      throw new IllegalArgumentException("Name cannot be null or blank");
+  /** Throws when the account is blocked or disabled. */
+  public void ensureIsActive() {
+    if (status != UserStatus.ACTIVE) {
+      throw new AccountBlockedException();
     }
-    this.name = name;
   }
 
-  private void setLastName(String lastName) {
-    if (lastName == null || lastName.isBlank()) {
-      throw new IllegalArgumentException("Last name cannot be null or blank");
+  public void block() {
+    if (status != UserStatus.ACTIVE) {
+      throw new ForbiddenOperationException("Only active users can be blocked");
     }
-    this.lastName = lastName;
+    status = UserStatus.BLOCKED;
   }
 
-  private void setEmail(Email email) {
-    Objects.requireNonNull(email, "Email cannot be null");
-    this.email = email;
-  }
-
-  private void setPhoneNumber(PhoneNumber phoneNumber) {
-    if (phoneNumber == null) {
-      throw new IllegalArgumentException("Phone number cannot be null or blank");
+  public void unblock() {
+    if (status != UserStatus.BLOCKED) {
+      throw new ForbiddenOperationException("Only blocked users can be unblocked");
     }
-    this.phoneNumber = phoneNumber;
+    status = UserStatus.ACTIVE;
+  }
+
+  private static String requireText(String value, String field) {
+    if (value == null || value.isBlank()) {
+      throw new IllegalArgumentException(field + " cannot be null or blank");
+    }
+    return value;
   }
 }
