@@ -17,7 +17,12 @@ Login is handled by this API. It issues a short-lived **access token** (JWT) and
 ## Login — `POST /api/v1/auth/login`
 
 ```json
-{ "email": "ana@mail.com", "password": "secret-password" }
+{ "username": "aperez-qx7k", "password": "secret-password" }
+```
+
+Since backlog feature 24, accounts may share an email, so login uses the **username**. It is generated when the account is created (see [user-management.md](user-management.md)) and matched in lowercase; ` APerez-QX7K ` finds `aperez-qx7k`. The 401 text is unchanged.
+
+```text
 ```
 
 ```mermaid
@@ -31,10 +36,10 @@ sequenceDiagram
     participant T as AuthTokenPort
 
     C->>H: POST /api/v1/auth/login
-    H->>H: validate body (email, password ≤ 72 bytes)
+    H->>H: validate body (username, password ≤ 72 bytes)
     H->>UC: LoginCommand
-    UC->>U: findByEmail (normalized lower case)
-    alt unknown or malformed email
+    UC->>U: findByUserName (trimmed, lower case)
+    alt unknown or blank username
         UC->>PH: compareWithDecoy(password) [boundedElastic]
         UC-->>C: 401 Invalid email or password
     end
@@ -71,7 +76,7 @@ Response:
 }
 ```
 
-**No account enumeration:** every attempt costs exactly one BCrypt comparison (against a decoy hash when the email is unknown or malformed), and unknown email, wrong password and locked account all answer the same `401` body. A locked account is still rejected even with the correct password. The account status is checked only **after** a correct password, so a wrong guess never reveals that an account is blocked.
+**No account enumeration:** every attempt costs exactly one BCrypt comparison (against a decoy hash when the username is unknown or blank), and unknown username, wrong password and locked account all answer the same `401` body. A locked account is still rejected even with the correct password. The account status is checked only **after** a correct password, so a wrong guess never reveals that an account is blocked.
 
 ## Lockout
 

@@ -18,7 +18,7 @@ Only `ACTIVE` users can log in or refresh a session. `DISABLED` cannot be set th
 
 ```json
 {
-  "name": "Ana", "lastName": "Perez", "email": "ana@mail.com", "userName": "ana",
+  "name": "Ana", "lastName": "Perez", "email": "ana@mail.com",
   "phoneNumber": "+51987654321", "password": "secret-password", "role": "TENANT"
 }
 ```
@@ -34,15 +34,26 @@ sequenceDiagram
     C->>H: POST /api/v1/users
     H->>H: validate body (password ≥ 8 chars and ≤ 72 bytes)
     H->>UC: CreateUserCommand
-    UC->>UC: Email (trimmed, lower case)
-    UC->>U: existsByEmail
-    alt already exists
-        UC-->>C: 409
-    end
+    UC->>UC: Email (trimmed, lower case); it may belong to another account
     UC->>PH: hash(password) — BCrypt on boundedElastic
-    UC->>U: save (unique email index: concurrent duplicate -> 409)
-    H-->>C: 201 Location: /api/v1/users/{id}
+    UC->>U: existsByUserName(candidate), until one is free (UsernameAssigner)
+    UC->>U: save (unique userName index)
+    alt a concurrent registration took the username
+        UC->>U: generate again and save (at most 3 retries, then 409)
+    end
+    H-->>C: 201 Location: /api/v1/users/{id}, body with the generated userName
 ```
+
+**Usernames (backlog feature 24).** A `userName` in the request is ignored. The username is generated as the first letter of the first name, the last name, a dash and 4 letters, lowercase, with accents and symbols removed, e.g. `mlopez-qx7k`. A taken one gets a number: `mlopez-qx7k-2`.
+- An account created here (an admin, or a tenant without a property) gets 4 random letters.
+- Tenant registration (feature 22) will use letters of the property id instead.
+- The bootstrap admin keeps the username set in `security.bootstrap-admin.user-name`.
+
+**Migration of existing users.** The Flamingock change `unique-usernames` does the following:
+- it lowercases every stored username;
+- the first user by id keeps a duplicated username;
+- a later duplicate, or a missing username, gets the generated form with 4 letters of the user id;
+- it then swaps the unique index from `email` to `userName`.
 
 The response never contains the password hash. Passwords are limited to 72 **bytes** because BCrypt ignores everything after that.
 
@@ -102,4 +113,4 @@ sequenceDiagram
 
 | Collection | Content | Indexes |
 |---|---|---|
-| `users` | `name`, `lastName`, `email` (lower case), `userName`, `phoneNumber`, `passwordHash`, `role`, `status` | unique `email` |
+| `users` | `name`, `lastName`, `email` (lower case, may repeat), `userName` (lower case), `phoneNumber`, `passwordHash`, `role`, `status` | unique `userName`, plain `email` (Flamingock change `unique-usernames`) |

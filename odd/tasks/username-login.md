@@ -28,10 +28,10 @@ Assumptions:
 
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
-| T1 | S1, S7 | inline | ⬜ | |
-| T2 | S5 | inline | ⬜ | |
-| T3 | S2, S3, S4, S6, S7 | inline | ⬜ | |
-| T4 | S3, S6, S8 | inline | ⬜ | |
+| T1 | S1, S7 | inline | ✅ | e74b50f |
+| T2 | S5 | inline | ✅ | bc2e3ac |
+| T3 | S2, S3, S4, S6, S7 | inline | ✅ | cac3663 |
+| T4 | S3, S6, S8 | inline | ✅ | (docs commit) |
 
 - T1: username rules in the domain, a random-letters port, and assigning a free username (collision suffix, retry on a concurrent duplicate).
 - T2: Flamingock change `_0004`, which backfills usernames and swaps the unique index from email to username.
@@ -43,3 +43,4 @@ Risk: item 1 (stored users and indexes), item 2 (authentication), item 3 (the lo
 ## Log
 
 - **L1 (2026-12-26):** "start with all features, follow fitflwo, you have access and permission for everything". The decisions behind feature 24 come from the user's messages of 2026-12-26: "i think the user should can admit SAME EMAIL FOR PRIVACY QUESTIONS. generate the user in runtime taking name last name and id property  letters :)", plus "yes :)" to the confirmation and "yes" to the admin username rule.
+- **L2 (2026-12-26):** T1-T4 done, `./gradlew check` green. The migration was run against a throwaway MongoDB 7 container seeded with `ADiaz`/`adiaz` (two users) and a user with no username. Result: `adiaz` kept by `aa11`, `adiaz-zz99`, `mlopez-ab12`; indexes `userName_1` unique and `email_1` plain. The 401 text stays `Invalid email or password` as S4 asks ("the same message as today"). T3 and T4 code went in one commit because the command signature change crosses both layers. Next: independent verifier (Risk items 1-4), then send the frontend the login contract before the merge.
