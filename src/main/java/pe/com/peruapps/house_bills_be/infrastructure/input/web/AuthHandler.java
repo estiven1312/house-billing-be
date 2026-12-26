@@ -32,7 +32,7 @@ public class AuthHandler {
   public Mono<ServerResponse> login(ServerRequest request) {
     return requestValidator
         .body(request, LoginRequest.class)
-        .map(body -> new LoginCommand(body.email(), body.password()))
+        .map(body -> new LoginCommand(body.username(), body.password()))
         .flatMap(loginUseCase::execute)
         .flatMap(this::tokenResponse);
   }

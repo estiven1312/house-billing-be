@@ -15,5 +15,10 @@ public interface UserPort {
 
   Mono<Boolean> existsByEmail(Email email);
 
+  /** {@code userName} must already be lowercase (see {@code UsernameRules.normalize}). */
+  Mono<Boolean> existsByUserName(String userName);
+
+  Mono<User> findByUserName(String userName);
+
   Mono<Boolean> existsByRole(Role role);
 }

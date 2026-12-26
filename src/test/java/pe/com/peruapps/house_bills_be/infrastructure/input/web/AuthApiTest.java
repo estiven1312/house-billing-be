@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.infrastructure.input.web;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.reactive.server.WebTestClient;
 import org.mockito.ArgumentCaptor;
 import pe.com.peruapps.house_bills_be.application.command.ChangeUserStatusCommand;
+import pe.com.peruapps.house_bills_be.application.command.CreateUserCommand;
 import pe.com.peruapps.house_bills_be.application.command.LoginCommand;
 import pe.com.peruapps.house_bills_be.application.command.LogoutCommand;
 import pe.com.peruapps.house_bills_be.application.exception.AccountLockedException;
@@ -47,10 +49,10 @@ import reactor.core.publisher.Mono;
 class AuthApiTest {
 
   private static final String LOGIN_BODY =
-      "{\"email\":\"ana@mail.com\",\"password\":\"secret-password\"}";
+      "{\"username\":\"ana\",\"password\":\"secret-password\"}";
   private static final String CREATE_USER_BODY =
       """
-      {"name":"Ana","lastName":"Perez","email":"ana@mail.com","userName":"ana",
+      {"name":"Ana","lastName":"Perez","email":"ana@mail.com",
        "phoneNumber":"+51987654321","password":"secret-password","role":"TENANT"}
       """;
 
@@ -93,7 +95,7 @@ class AuthApiTest {
     var tokens =
         new AuthTokens("access", Instant.parse("2026-12-20T10:15:00Z"), "refresh",
             Instant.parse("2026-12-27T10:00:00Z"));
-    when(loginUseCase.execute(new LoginCommand("ana@mail.com", "secret-password")))
+    when(loginUseCase.execute(new LoginCommand("ana", "secret-password")))
         .thenReturn(Mono.just(tokens));
 
     // when / then
@@ -111,10 +113,10 @@ class AuthApiTest {
   void shouldRejectInvalidLoginBodyWithoutCallingTheUseCase() {
     // when / then
     client.post().uri("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-        .bodyValue("{\"email\":\"\",\"password\":\"\"}").exchange()
+        .bodyValue("{\"username\":\"\",\"password\":\"\"}").exchange()
         .expectStatus().isBadRequest()
         .expectHeader().contentType(MediaType.APPLICATION_PROBLEM_JSON)
-        .expectBody().jsonPath("$.errors.email").exists();
+        .expectBody().jsonPath("$.errors.username").exists();
     verifyNoInteractions(loginUseCase);
   }
 
@@ -213,9 +215,10 @@ class AuthApiTest {
     // given
     var user =
         User.createUser(
-            "Ana", "Perez", new Email("ana@mail.com"), "ana", new PhoneNumber("+51987654321"),
+            "Ana", "Perez", new Email("ana@mail.com"), "aperez-qx7k", new PhoneNumber("+51987654321"),
             "hash", Role.TENANT);
-    when(createUserUseCase.execute(any())).thenReturn(Mono.just(user));
+    var command = ArgumentCaptor.forClass(CreateUserCommand.class);
+    when(createUserUseCase.execute(command.capture())).thenReturn(Mono.just(user));
 
     // when / then
     client.post().uri("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
@@ -225,7 +228,27 @@ class AuthApiTest {
         .expectBody()
         .jsonPath("$.id").isEqualTo(user.getId().value())
         .jsonPath("$.status").isEqualTo("ACTIVE")
+        .jsonPath("$.userName").isEqualTo("aperez-qx7k")
         .jsonPath("$.passwordHash").doesNotExist();
+    assertEquals(java.util.Optional.empty(), command.getValue().userName());
+  }
+
+  @Test
+  void shouldIgnoreAUsernameSentWhenCreatingAUser() {
+    // given
+    var user = User.createUser("Ana", "Perez", new Email("ana@mail.com"), "aperez-qx7k",
+        new PhoneNumber("+51987654321"), "hash", Role.TENANT);
+    var command = ArgumentCaptor.forClass(CreateUserCommand.class);
+    when(createUserUseCase.execute(command.capture())).thenReturn(Mono.just(user));
+
+    // when
+    client.post().uri("/api/v1/users").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .contentType(MediaType.APPLICATION_JSON)
+        .bodyValue(CREATE_USER_BODY.replace("\"email\":", "\"userName\":\"chosen\",\"email\":")).exchange()
+        .expectStatus().isCreated();
+
+    // then
+    assertEquals(java.util.Optional.empty(), command.getValue().userName());
   }
 
   @Test
@@ -263,7 +286,7 @@ class AuthApiTest {
   }
 
   @Test
-  void shouldAnswerConflictOnDuplicateEmail() {
+  void shouldAnswerConflictWhenNoFreeUsernameIsLeft() {
     // given
     when(createUserUseCase.execute(any())).thenReturn(Mono.error(new UserAlreadyExistsException()));
 

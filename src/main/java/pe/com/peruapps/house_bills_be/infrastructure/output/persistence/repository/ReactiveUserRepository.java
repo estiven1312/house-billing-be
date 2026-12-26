@@ -9,5 +9,9 @@ public interface ReactiveUserRepository extends ReactiveMongoRepository<UserDocu
 
   Mono<Boolean> existsByEmail(String email);
 
+  Mono<Boolean> existsByUserName(String userName);
+
+  Mono<UserDocument> findByUserName(String userName);
+
   Mono<Boolean> existsByRole(String role);
 }

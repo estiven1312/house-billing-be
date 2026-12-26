@@ -1,6 +1,7 @@
 package pe.com.peruapps.house_bills_be.infrastructure.input.web;
 
 import java.net.URI;
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -34,7 +35,7 @@ public class UserHandler {
                     body.name(),
                     body.lastName(),
                     body.email(),
-                    body.userName(),
+                    Optional.empty(),
                     body.phoneNumber(),
                     body.password(),
                     body.role()))

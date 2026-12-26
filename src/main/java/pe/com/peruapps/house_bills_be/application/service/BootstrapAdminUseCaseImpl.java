@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
+import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import pe.com.peruapps.house_bills_be.application.command.BootstrapAdminCommand;
@@ -32,7 +33,7 @@ public class BootstrapAdminUseCaseImpl implements BootstrapAdminUseCase {
             command.name(),
             command.lastName(),
             command.email(),
-            command.userName(),
+            Optional.of(command.userName()),
             command.phoneNumber(),
             command.password(),
             Role.ADMIN));
