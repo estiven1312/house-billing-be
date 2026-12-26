@@ -7,3 +7,9 @@ spring:
     database: house_bills_db
     username: root
     password: example
+billing:
+  # Business time zone: decides which month "now" is.
+  zone: America/Lima
+  # Every 1st of the month at 00:05 (sec min hour day month weekday).
+  monthly-period:
+    cron: "0 5 0 1 * *"

@@ -10,7 +10,7 @@ import java.util.Objects;
 
 @Getter
 @Setter
-public class Teenant {
+public class Tenant {
   private Id id;
   private Id propertyId;
   private Id userId; // Composition over inheritance
@@ -20,7 +20,7 @@ public class Teenant {
   private String identifierDocumentNumber;
   private TypeIdentifierDocument identifierDocumentType;
 
-  private Teenant(
+  private Tenant(
       Id id,
       Id propertyId,
       Id userId,
@@ -42,7 +42,7 @@ public class Teenant {
         Objects.requireNonNull(typeIdentifierDocument, "typeIdentifierDocument must not be null");
   }
 
-  public static Teenant createTeenant(
+  public static Tenant createTenant(
       Id propertyId,
       Id userId,
       Boolean isActive,
@@ -50,7 +50,7 @@ public class Teenant {
       LocalDate moveOutDate,
       String identifierDocumentNumber,
       TypeIdentifierDocument typeIdentifierDocument) {
-    return new Teenant(
+    return new Tenant(
         Id.generate(),
         propertyId,
         userId,

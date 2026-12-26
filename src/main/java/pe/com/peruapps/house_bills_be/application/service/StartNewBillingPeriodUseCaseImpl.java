@@ -1,0 +1,131 @@
+package pe.com.peruapps.house_bills_be.application.service;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import pe.com.peruapps.house_bills_be.application.command.StartNewBillingPeriodCommand;
+import pe.com.peruapps.house_bills_be.application.use_case.StartNewBillingPeriodUseCase;
+import pe.com.peruapps.house_bills_be.domain.entity.Bill;
+import pe.com.peruapps.house_bills_be.domain.entity.BillMonthly;
+import pe.com.peruapps.house_bills_be.domain.entity.Tenant;
+import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
+import pe.com.peruapps.house_bills_be.domain.port.BillMonthlyPort;
+import pe.com.peruapps.house_bills_be.domain.port.BillPort;
+import pe.com.peruapps.house_bills_be.domain.port.TenantBillMonthlyPort;
+import pe.com.peruapps.house_bills_be.domain.port.TenantPort;
+import pe.com.peruapps.house_bills_be.domain.vo.Id;
+import reactor.core.publisher.Flux;
+import reactor.core.publisher.Mono;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.YearMonth;
+import java.util.Map;
+
+/**
+ * Business rule: every bill gets a new billing period at the start of each month (triggered on the
+ * 1st by a scheduler). The period is always the current month according to the injected {@link
+ * Clock}, so the rule lives here and not in the entity.
+ *
+ * <p>A new period may be opened while the previous one is still open: on the 1st the previous
+ * month's invoice usually has not arrived yet.
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUseCase {
+
+  private final BillMonthlyPort billMonthlyPort;
+  private final BillPort billPort;
+  private final TenantPort tenantPort;
+  private final TenantBillMonthlyPort tenantBillMonthlyPort;
+  private final Clock clock;
+
+  @Override
+  public Mono<BillMonthly> execute(StartNewBillingPeriodCommand command) {
+    YearMonth period = currentPeriod();
+    return billPort
+        .findById(command.billId())
+        .switchIfEmpty(Mono.error(new IllegalArgumentException("Bill not found")))
+        .flatMap(bill -> openPeriod(bill, period));
+  }
+
+  @Override
+  public Flux<BillMonthly> executeForAllBills() {
+    YearMonth period = currentPeriod(); // same period for every bill, even if the run crosses midnight
+    return billPort
+        .findAll()
+        .concatMap(
+            bill ->
+                openPeriod(bill, period)
+                    .onErrorResume(
+                        e -> {
+                          log.error(
+                              "Could not open period {} for bill {}",
+                              period,
+                              bill.getId().value(),
+                              e);
+                          return Mono.empty();
+                        }));
+  }
+
+  private YearMonth currentPeriod() {
+    return YearMonth.now(clock);
+  }
+
+  /** Idempotent: if the period already exists it is returned instead of creating a duplicate. */
+  private Mono<BillMonthly> openPeriod(Bill bill, YearMonth period) {
+    return billMonthlyPort
+        .findByBillIdAndBillingPeriod(bill.getId(), period)
+        .switchIfEmpty(
+            Mono.defer(
+                () ->
+                    previousReadingsByTenant(bill, period.minusMonths(1))
+                        .flatMap(previous -> createWithTenants(bill, period, previous))));
+  }
+
+  private Mono<Map<Id, TenantBillMonthly>> previousReadingsByTenant(
+      Bill bill, YearMonth previousPeriod) {
+    return billMonthlyPort
+        .findByBillIdAndBillingPeriod(bill.getId(), previousPeriod)
+        .flatMap(
+            previous ->
+                tenantBillMonthlyPort
+                    .findByBillMonthlyId(previous.getId())
+                    .collectMap(TenantBillMonthly::getTenantId))
+        .defaultIfEmpty(Map.of());
+  }
+
+  private Mono<BillMonthly> createWithTenants(
+      Bill bill, YearMonth period, Map<Id, TenantBillMonthly> previousByTenantId) {
+    return billMonthlyPort
+        .save(BillMonthly.create(bill, period))
+        .flatMap(
+            newBillMonthly ->
+                tenantPort
+                    .findByPropertyId(bill.getPropertyId())
+                    .filter(Tenant::getIsActive)
+                    .concatMap(
+                        tenant ->
+                            tenantBillMonthlyPort.save(
+                                TenantBillMonthly.create(
+                                    newBillMonthly.getId(),
+                                    tenant.getId(),
+                                    openingMeasure(previousByTenantId.get(tenant.getId())),
+                                    BigDecimal.ZERO,
+                                    null,
+                                    null,
+                                    null,
+                                    null,
+                                    newBillMonthly.getItemsToCharge())))
+                    .then(Mono.just(newBillMonthly)));
+  }
+
+  /**
+   * Opening reading = previous period's closing reading. New tenants, or a first period, start at
+   * ZERO.
+   */
+  private BigDecimal openingMeasure(TenantBillMonthly previous) {
+    return previous == null ? BigDecimal.ZERO : previous.getCurrentMonthMeasure();
+  }
+}

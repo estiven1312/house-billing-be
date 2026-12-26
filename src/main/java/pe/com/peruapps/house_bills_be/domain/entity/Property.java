@@ -13,35 +13,45 @@ public class Property {
   private String name;
   private String address;
   private String description;
+  private Boolean active;
   private Id adminId;
   private String photoId;
 
+  public static Property create(
+      String name, String address, String description, Id adminId, String photoId) {
+    return new Property(Id.generate(), name, address, description, adminId, photoId, Boolean.TRUE);
+  }
+
   private Property(
-          Id id,
-          String name,
-          String address,
-          String description,
-          Id adminId,
-          String photoId
-  ) {
+      Id id, String name, String address, String description, Id adminId, String photoId, Boolean isActive) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     setName(name);
     setAddress(address);
     setDescription(description);
     this.photoId = photoId;
+    this.active = isActive;
     this.adminId = Objects.requireNonNull(adminId, "adminId must not be null");
   }
 
+  public void deactivateProperty() {
+    this.active = Boolean.FALSE;
+  }
+
   public void setName(String name) {
-    if (name == null || name.isBlank()) throw new IllegalArgumentException("name must not be null or blank");
+    if (name == null || name.isBlank())
+      throw new IllegalArgumentException("name must not be null or blank");
     this.name = name;
   }
 
   public void setAddress(String address) {
-    if (address == null || address.isBlank()) throw new IllegalArgumentException("address must not be null or blank");
+    if (address == null || address.isBlank())
+      throw new IllegalArgumentException("address must not be null or blank");
     this.address = address;
   }
 
-  public void
-
+  public void photoId(String photoId) {
+    if (photoId == null) throw new IllegalArgumentException("photoId must not be null");
+    if (photoId.isBlank()) throw new IllegalArgumentException("photoId must not be blank");
+    this.photoId = photoId;
+  }
 }
