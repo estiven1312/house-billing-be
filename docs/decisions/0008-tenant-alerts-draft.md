@@ -58,6 +58,30 @@ Event alerts have no schedule and go out once when the event happens. They are `
   - `AlertSenderPort` has adapters for email (Spring Mail, shared with feature 6) and automatic WhatsApp (WhatsApp Cloud API over HTTP).
   - The `wa.me` link is built by the backend and returned to the admin, never sent.
 
+### Sending can be delegated (user requirement, 2026-12-26)
+
+User's words: "in the architecture to the alerts, keep it open to for example deletate it into a worker, a queue or another system :)".
+
+Deciding what to send and sending it are separate steps, joined by a port:
+
+1. **Decide (domain + use case).** The daily job and the event alerts work out which tenants need which alert. For each one they write an `AlertDelivery` request with status `PENDING` to the **outbox**: the idempotency record keyed by (tenant, alert, scheduled date), in the same write. They never call a channel.
+2. **Dispatch (port).** `AlertDispatchPort.dispatch(AlertDelivery)` hands a pending delivery over. Only the dispatcher adapter knows how and where it is sent.
+3. **Report back.** Whoever sends reports the outcome through `RecordDeliveryResultUseCase`: `SENT`, `FAILED` or `SKIPPED` with a reason, plus the provider's message id. That keeps one delivery log, whoever sent the message.
+
+Dispatcher adapters, chosen by configuration. Each can replace the others without changing the domain or the use cases:
+
+| Adapter | How | When |
+|---------|-----|------|
+| in-process (first) | a scheduled poller reads `PENDING` outbox entries and calls the `AlertSenderPort` channel adapters (email, WhatsApp) | first delivery, one instance |
+| queue | publishes each delivery to RabbitMQ or Kafka (as ADR 0002 considers for login events); a worker consumes, sends and reports back | volume or retries outgrow the app |
+| external system | posts the delivery to another service or a provider's API (e.g. a notification service, an aggregator as in option C), which calls back with the result | sending owned outside this app |
+
+Rules every adapter keeps:
+- **At-least-once.** The outbox entry stays `PENDING` until a result is recorded, and a crash re-dispatches it. The channel or worker must therefore not send twice for the same delivery id. The delivery id travels with the message as the idempotency key.
+- **Versioned message.** The message is a stable, documented contract: delivery id, tenant id, channel, reason, property, bill and month, and the link. Nothing is tied to Spring or MongoDB types, so another system can consume it.
+- **Retries and backoff** belong to the dispatcher, with a maximum number of attempts. After that the delivery becomes `FAILED`.
+- **Isolation.** A dispatcher that is down only delays alerts. It never blocks a split, a reading or a payment.
+
 ### WhatsApp Business Platform requirements
 
 Checked against Meta's documentation on 2026-12-26:
@@ -118,6 +142,8 @@ To be written when decided. Expected work:
 - feature 20 (flags) and feature 6 (email adapter) first;
 - then alert definitions, the daily job, idempotency, the delivery log and preferences;
 - then the automatic WhatsApp adapter.
+
+The outbox and the `AlertDispatchPort` with the in-process adapter belong to the first delivery. A queue or external adapter comes later and only adds an adapter.
 
 Rough size: 8 points with automatic WhatsApp, 5 without it. Split into two backlog features: alerts with email and link, and automatic WhatsApp.
 
