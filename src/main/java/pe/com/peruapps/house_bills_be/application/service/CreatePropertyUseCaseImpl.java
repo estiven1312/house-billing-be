@@ -1,6 +1,7 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
 import pe.com.peruapps.house_bills_be.application.command.CreatePropertyCommand;
 import pe.com.peruapps.house_bills_be.application.use_case.CreatePropertyUseCase;
 import pe.com.peruapps.house_bills_be.domain.entity.Property;
@@ -8,6 +9,7 @@ import pe.com.peruapps.house_bills_be.domain.port.CurrentUserPort;
 import pe.com.peruapps.house_bills_be.domain.port.PropertyPort;
 import reactor.core.publisher.Mono;
 
+@Service
 @RequiredArgsConstructor
 public class CreatePropertyUseCaseImpl implements CreatePropertyUseCase {
 
@@ -25,7 +27,7 @@ public class CreatePropertyUseCaseImpl implements CreatePropertyUseCase {
                     command.address(),
                     command.description(),
                     u.getId(),
-                    command.photoId()))
+                    null))
         .flatMap(propertyPort::save);
   }
 }

@@ -50,7 +50,7 @@ class ReconstituteTest {
     // when
     Property property =
         Property.reconstitute(
-            id, "Tower", "Main St 1", "desc", new Id("admin-1"), "photo-1", Boolean.FALSE);
+            id, "Tower", "Main St 1", "desc", new Id("admin-1"), "photo-1", Boolean.FALSE, null, null);
 
     // then
     assertAll(

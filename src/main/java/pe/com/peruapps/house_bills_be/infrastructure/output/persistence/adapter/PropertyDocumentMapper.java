@@ -16,7 +16,9 @@ public class PropertyDocumentMapper {
         property.getDescription(),
         property.getActive(),
         property.getAdminId().value(),
-        property.getPhotoId());
+        property.getPhotoId(),
+        property.getDeletedAt().orElse(null),
+        property.getDeletedBy().map(Id::value).orElse(null));
   }
 
   public Property toDomain(PropertyDocument document) {
@@ -27,6 +29,8 @@ public class PropertyDocumentMapper {
         document.description(),
         new Id(document.adminId()),
         document.photoId(),
-        document.active());
+        document.active(),
+        document.deletedAt(),
+        document.deletedBy() == null ? null : new Id(document.deletedBy()));
   }
 }

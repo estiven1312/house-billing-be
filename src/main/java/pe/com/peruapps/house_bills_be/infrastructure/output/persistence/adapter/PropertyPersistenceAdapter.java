@@ -24,9 +24,14 @@ public class PropertyPersistenceAdapter implements PropertyPort {
 
   /** The search text is matched literally: regular-expression syntax in it has no effect. */
   @Override
-  public Flux<Property> search(String searchText, Id adminId, Boolean isActive) {
+  public Flux<Property> search(
+      String searchText, Id adminId, Boolean isActive, boolean includeDeleted) {
     String namePattern = searchText == null || searchText.isEmpty() ? "" : Pattern.quote(searchText);
-    return repository.search(namePattern, adminId.value(), isActive).map(mapper::toDomain);
+    var documents =
+        includeDeleted
+            ? repository.searchIncludingDeleted(namePattern, adminId.value(), isActive)
+            : repository.search(namePattern, adminId.value(), isActive);
+    return documents.map(mapper::toDomain);
   }
 
   @Override
