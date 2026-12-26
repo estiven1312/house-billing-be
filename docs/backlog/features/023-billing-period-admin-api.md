@@ -12,6 +12,7 @@
 - AC4: Given an open period where every reading is verified and every VARIABLE item has an amount, when I run the split, then fees are calculated and the period becomes COMPLETED.
 - AC5: Given readings missing or not verified, or a VARIABLE item at 0, when I run the split, then it is rejected naming what is pending (features 16 AC4 and 7 AC3b), and nothing is calculated.
 - AC6: Given a property I do not administer, when I list, read or split its periods, then it is rejected (404).
+- AC7: Given the dashboard summary of a period, when it is read, then it carries the amounts (estimated, final, paid, verified, owed) with their currency (feature 13), not only counts. (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - `GET /api/v1/properties/{propertyId}/billing-periods`, `GET /api/v1/billing-periods/{id}`, `POST /api/v1/billing-periods/{id}/split`, `GET /api/v1/me/dashboard` (ADMIN).

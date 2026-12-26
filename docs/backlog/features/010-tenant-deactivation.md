@@ -10,6 +10,7 @@
 - AC5: Given an inactive tenant, when I reactivate them, then they are included from the next opened period.
 - AC6: Given a tenant who already sent a reading or registered a payment in the open period, when I deactivate or remove them, then they become inactive for future periods but their row in the open period is kept unchanged (nothing is removed or recalculated automatically); only a manual removal from the period (feature 15) takes it out.
 - AC7: Given a tenant of a property I do not administer, when I deactivate or remove them, then it is rejected (404).
+- AC8: Given a tenant I deactivate or remove, when the change is saved, then the response lists the open billing periods the tenant belongs to, so the admin can decide on each one (nothing is changed automatically). (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - `POST /api/v1/properties/{propertyId}/tenants/{tenantId}/deactivate` body `{ "from": "CURRENT_PERIOD" | "NEXT_PERIOD", "moveOutDate": "YYYY-MM-DD" }`, `POST …/reactivate`, `DELETE …/tenants/{tenantId}` (soft delete) (ADMIN).

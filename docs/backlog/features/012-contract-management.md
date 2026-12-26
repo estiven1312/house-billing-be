@@ -13,6 +13,7 @@
 - AC6c: Given a billing period whose month overlaps any day of a non-deleted contract, when it is created, then the tenant is included for the full month (e.g. a contract ending on 15/01 still includes the tenant in January); a soft-deleted contract never makes a tenant eligible (decision L7–L8).
 - AC6d: Given an open (not COMPLETED) period that includes the tenant, when I end or delete their contract, then nobody is removed automatically: the response lists `openPeriodsWithTenant`, and removing them from that period is the manual action of feature 15 (decision L9; ending a contract never removes anyone by itself). COMPLETED periods never change.
 - AC7: Given a contract of a property I do not administer, when I read, change or delete it, then it is rejected (404); a tenant can read only their own contracts.
+- AC8: Given a contract with a stored file, when its tenant or the admin of its property downloads it, then the file is returned with its content type; anyone else is rejected (404). (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - Reuse `domain/entity/Contract` (rename `teenantId` → `tenantId`); add `ContractPort`, `ContractDocument` (`contracts` collection), mapper and adapter as in `odd/tasks/persistence-adapters.md`; index `(propertyId, tenantId)` as a Flamingock change.
