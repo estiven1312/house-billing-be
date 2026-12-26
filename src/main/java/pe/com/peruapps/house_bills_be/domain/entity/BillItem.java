@@ -1,7 +1,6 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
 import lombok.Getter;
-import org.springframework.util.StringUtils;
 import pe.com.peruapps.house_bills_be.domain.enums.ChargeType;
 import pe.com.peruapps.house_bills_be.domain.enums.FeeMode;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -76,6 +75,6 @@ public class BillItem {
   }
 
   private void setDescription(String description) {
-    this.description = StringUtils.hasText(description) ? description : "";
+    this.description = description == null || description.isBlank() ? "" : description;
   }
 }

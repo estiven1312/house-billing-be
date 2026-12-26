@@ -1,6 +1,6 @@
 # Monthly billing period flow
 
-Status: use case and scheduler exist; the persistence adapters for bills, billing periods and tenants are still stubs, so the job fails at runtime until they are implemented.
+Status: working: use case, scheduler and MongoDB adapters. Tenants cannot be created through the API yet, so a period gets tenant rows only for tenants already stored.
 
 Every month a new billing period (`BillMonthly`) is opened for each bill, with one `TenantBillMonthly` per active tenant of the bill's property. The rule "which month and when" lives in `StartNewBillingPeriodUseCase`; the entity receives the period as a parameter and never reads the clock.
 
@@ -30,7 +30,7 @@ sequenceDiagram
     loop each bill (one at a time, concatMap)
         UC->>BM: findByBillIdAndBillingPeriod(bill, period)
         alt period already exists
-            UC-->>S: existing period (idempotent)
+            UC->>UC: reuse it (idempotent), tenant rows are not checked
         else not yet opened
             UC->>BM: find previous period (period - 1 month)
             UC->>TB: previous tenant readings, by tenant
@@ -42,16 +42,31 @@ sequenceDiagram
         end
     end
     Note over UC: a failure on one bill is logged and skipped; the others continue
+    UC-->>S: Flux of opened or existing periods (count is logged)
 ```
 
 A single bill can also be opened with `execute(new StartNewBillingPeriodCommand(billId))`; an unknown bill gives `IllegalArgumentException("Bill not found")`.
 
 ## Rules
 
-- **Idempotent:** running twice in the same month returns the existing period instead of creating a duplicate. `BillMonthlyPort` requires a unique index on `(billId, billingPeriod)` so concurrent runs cannot duplicate it either.
+- **Idempotent:** running twice in the same month returns the existing period instead of creating a duplicate. The unique index on `(billId, billingPeriod)` (Flamingock change `_0003__CreateBillingIndexes`) stops concurrent runs too: the losing save fails with `BillingPeriodAlreadyExistsException`, and that bill is logged and skipped.
+- **One row per tenant:** the unique index on `(billMonthlyId, tenantId)` rejects a second `TenantBillMonthly` for the same tenant and period (`TenantBillAlreadyExistsException`).
 - **Opening reading:** taken from the previous period's closing reading (`currentMonthMeasure`); new tenants or a first period start at 0.
 
 ## Known limitations
 
+- **Partial creation is never repaired.** The `BillMonthly` is saved first and the tenant rows after it, without a transaction. If a tenant save fails (or the process stops) in between, the period exists with missing `TenantBillMonthly` rows; the next run finds the period, returns it as already open, and never creates them.
+- A tenant added to the property after the period was opened gets no `TenantBillMonthly` for that month.
 - If a month was skipped, the previous reading is not found and tenants restart at 0.
-- The scheduler runs on every instance; several instances need a distributed lock.
+- The scheduler runs on every instance; several instances need a distributed lock (backlog feature 4 `billing-run-partitions`, ADR 0005 draft).
+
+## Storage
+
+| Collection | Document | Notes |
+|------------|----------|-------|
+| `bills` | `BillDocument` | type and items embedded; index `propertyId` |
+| `monthly_bills` | `BillMonthlyDocument` | `billingPeriod` stored as `"yyyy-MM"` (sorts by month); unique `(billId, billingPeriod)`, index `billingPeriod` |
+| `tenants` | `TenantDocument` | indexes `propertyId`, `userId` |
+| `tenant_monthly_bills` | `TenantBillMonthlyDocument` | fee items embedded; unique `(billMonthlyId, tenantId)`, index `tenantId` |
+
+Amounts and readings are stored as Decimal128 (`spring.data.mongodb.representation.big-decimal: decimal128`), so `2.50` keeps its scale.

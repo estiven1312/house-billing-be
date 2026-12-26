@@ -1,38 +1,43 @@
 package pe.com.peruapps.house_bills_be.infrastructure.output.persistence.adapter;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import pe.com.peruapps.house_bills_be.domain.entity.Bill;
 import pe.com.peruapps.house_bills_be.domain.port.BillPort;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
-import pe.com.peruapps.house_bills_be.infrastructure.output.NotImplementedException;
+import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.repository.ReactiveBillRepository;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Component
+@RequiredArgsConstructor
 public class BillPersistenceAdapter implements BillPort {
+
+  private final ReactiveBillRepository repository;
+  private final BillDocumentMapper mapper;
 
   @Override
   public Mono<Bill> findById(Id id) {
-    return Mono.error(new NotImplementedException("BillPort.findById"));
+    return repository.findById(id.value()).map(mapper::toDomain);
   }
 
   @Override
   public Mono<Bill> save(Bill bill) {
-    return Mono.error(new NotImplementedException("BillPort.save"));
+    return repository.save(mapper.toDocument(bill)).map(mapper::toDomain);
   }
 
   @Override
   public Mono<Void> deleteById(Id id) {
-    return Mono.error(new NotImplementedException("BillPort.deleteById"));
+    return repository.deleteById(id.value());
   }
 
   @Override
   public Flux<Bill> searchByPropertyId(Id propertyId) {
-    return Flux.error(new NotImplementedException("BillPort.searchByPropertyId"));
+    return repository.findByPropertyId(propertyId.value()).map(mapper::toDomain);
   }
 
   @Override
   public Flux<Bill> findAll() {
-    return Flux.error(new NotImplementedException("BillPort.findAll"));
+    return repository.findAll().map(mapper::toDomain);
   }
 }

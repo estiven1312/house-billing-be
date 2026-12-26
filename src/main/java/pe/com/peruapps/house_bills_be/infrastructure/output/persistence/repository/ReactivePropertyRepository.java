@@ -2,10 +2,10 @@ package pe.com.peruapps.house_bills_be.infrastructure.output.persistence.reposit
 
 import org.springframework.data.mongodb.repository.Query;
 import org.springframework.data.mongodb.repository.ReactiveMongoRepository;
-import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.PropertyEntity;
+import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.PropertyDocument;
 import reactor.core.publisher.Flux;
 
-public interface ReactivePropertyRepository extends ReactiveMongoRepository<PropertyEntity, String> {
+public interface ReactivePropertyRepository extends ReactiveMongoRepository<PropertyDocument, String> {
 
   /**
    * Properties of an admin whose name contains the given pattern, case-insensitive. An empty
@@ -20,5 +20,5 @@ public interface ReactivePropertyRepository extends ReactiveMongoRepository<Prop
         'name': { '$regex': ?0, '$options': 'i' }
       }
       """)
-  Flux<PropertyEntity> search(String namePattern, String adminId, Boolean active);
+  Flux<PropertyDocument> search(String namePattern, String adminId, Boolean active);
 }
