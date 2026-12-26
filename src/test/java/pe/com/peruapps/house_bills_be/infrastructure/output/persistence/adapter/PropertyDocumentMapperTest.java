@@ -15,7 +15,8 @@ class PropertyDocumentMapperTest {
   void shouldKeepEveryFieldInARoundTrip() {
     // given
     var property = Property.create("Tower", "Main St 1", "desc", new Id("admin-1"), "photo-1");
-    property.deactivateProperty();
+    property.deactivate();
+    property.delete(new Id("admin-1"), java.time.Instant.parse("2026-12-26T10:00:00Z"));
 
     // when
     var restored = mapper.toDomain(mapper.toDocument(property));
@@ -28,6 +29,8 @@ class PropertyDocumentMapperTest {
         () -> assertEquals(property.getDescription(), restored.getDescription()),
         () -> assertEquals(property.getAdminId(), restored.getAdminId()),
         () -> assertEquals(property.getPhotoId(), restored.getPhotoId()),
+        () -> assertEquals(property.getDeletedAt(), restored.getDeletedAt()),
+        () -> assertEquals(property.getDeletedBy(), restored.getDeletedBy()),
         () -> assertEquals(Boolean.FALSE, restored.getActive()));
   }
 }

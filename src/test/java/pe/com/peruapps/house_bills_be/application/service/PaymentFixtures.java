@@ -26,7 +26,7 @@ final class PaymentFixtures {
   }
 
   static Property propertyAdministeredBy(Id adminId) {
-    return Property.reconstitute(PROPERTY_ID, "Tower", "Street 1", null, adminId, null, true);
+    return Property.reconstitute(PROPERTY_ID, "Tower", "Street 1", null, adminId, null, true, null, null);
   }
 
   static PaymentProof pdfProof() {

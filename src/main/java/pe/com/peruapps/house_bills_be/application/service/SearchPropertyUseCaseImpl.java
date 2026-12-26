@@ -18,6 +18,6 @@ public class SearchPropertyUseCaseImpl implements SearchPropertyUseCase {
   public Flux<Property> search(SearchPropertyQuery query) {
     return currentUserPort
         .getFromContext()
-        .flatMapMany(u -> propertyPort.search(query.searchText(), u.getId(), query.isActive()));
+        .flatMapMany(u -> propertyPort.search(query.searchText(), u.getId(), query.isActive(), query.includeDeleted()));
   }
 }

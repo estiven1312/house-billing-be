@@ -32,6 +32,7 @@ import pe.com.peruapps.house_bills_be.domain.enums.PreviousReadingSource;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
 import pe.com.peruapps.house_bills_be.domain.port.BillMonthlyPort;
 import pe.com.peruapps.house_bills_be.domain.port.BillPort;
+import pe.com.peruapps.house_bills_be.domain.port.PropertyPort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantBillMonthlyPort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantPort;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -48,6 +49,7 @@ class StartNewBillingPeriodUseCaseImplTest {
   @Mock private BillPort billPort;
   @Mock private TenantPort tenantPort;
   @Mock private TenantBillMonthlyPort tenantBillMonthlyPort;
+  @Mock private PropertyPort propertyPort;
 
   private StartNewBillingPeriodUseCaseImpl useCase;
   private Bill bill;
@@ -61,6 +63,7 @@ class StartNewBillingPeriodUseCaseImplTest {
             billPort,
             tenantPort,
             tenantBillMonthlyPort,
+            propertyPort,
             Clock.fixed(Instant.parse("2027-01-01T06:00:00Z"), ZoneOffset.UTC));
     bill =
         Bill.create(

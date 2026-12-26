@@ -8,7 +8,8 @@ import reactor.core.publisher.Mono;
 public interface PropertyPort {
   Mono<Property> save(Property property);
 
-  Flux<Property> search(String searchText, Id adminId, Boolean isActive);
+  /** The admin's properties; soft-deleted ones only when {@code includeDeleted}. */
+  Flux<Property> search(String searchText, Id adminId, Boolean isActive, boolean includeDeleted);
 
   Mono<Property> findById(Id id);
 }
