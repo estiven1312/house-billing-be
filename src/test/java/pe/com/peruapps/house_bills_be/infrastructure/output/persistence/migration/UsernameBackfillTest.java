@@ -20,6 +20,22 @@ class UsernameBackfillTest {
   }
 
   @Test
+  void aGeneratedUsernameNeverTakesOneAnotherUserKeeps() {
+    // given: a kept MLopez-AB12, and a user without username whose id letters give the same form
+    var users = List.of(
+        new StoredUser("ab12cdef", "Maria", "Lopez", null),
+        new StoredUser("zz01", "Mario", "Lopez", "MLopez-AB12"));
+
+    // when
+    var changes = backfill.changes(users);
+
+    // then
+    assertAll(
+        () -> assertEquals("mlopez-ab12", changes.get("zz01")),
+        () -> assertEquals("mlopez-ab12-2", changes.get("ab12cdef")));
+  }
+
+  @Test
   void anAlreadyValidUsernameIsNotChanged() {
     assertEquals(Map.of(), backfill.changes(List.of(new StoredUser("u1", "Juan", "Perez", "jperez"))));
   }
