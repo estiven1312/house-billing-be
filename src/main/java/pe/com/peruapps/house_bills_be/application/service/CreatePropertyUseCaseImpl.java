@@ -25,7 +25,7 @@ public class CreatePropertyUseCaseImpl implements CreatePropertyUseCase {
                     command.address(),
                     command.description(),
                     u.getId(),
-                    command.photoId()))
+                    null))
         .flatMap(propertyPort::save);
   }
 }
