@@ -16,7 +16,7 @@
 - The request has no `role`, no `userId` and no username: every registration creates a new account with role TENANT and a generated username (user decisions of 2026-12-26). How the new tenant gets their password is still open (feature 6 regeneration is the proposal). No MongoDB transactions are configured, hence the compensating delete of AC8.
 - Related: only a platform admin creates admins (ADR 0007 draft); a property admin never uses `POST /api/v1/users` for tenants.
 - Deactivation and removal stay in feature 10.
-- **Open decision (postponed by the user, 2026-12-26: "later this :) but document in backlog"):** with a new account per registration, a person who rents in several properties gets one username and one login per property. Accept that, or link or merge their accounts? Decide before feature 24 is built.
+- **Decided (user, 2026-12-26: "isa true", confirming the rule after postponing it with "later this :) but document in backlog"):** a person who rents in several properties gets one account, username and login per property; accounts are not linked or merged.
 
 ## Out of scope
 Tenant self sign-up; invitations by email or WhatsApp (feature 6 sending).
