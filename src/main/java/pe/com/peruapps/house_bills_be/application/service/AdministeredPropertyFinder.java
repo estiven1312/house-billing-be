@@ -10,7 +10,8 @@ import reactor.core.publisher.Mono;
 
 /**
  * Finds a property the given user administers. A missing property and another admin's property
- * give the same {@link PropertyNotFoundException}, so ids cannot be probed.
+ * give the same {@link PropertyNotFoundException}, so ids cannot be probed. A soft-deleted
+ * property is only readable: {@link #find} (for changes) does not find it.
  */
 @Component
 @RequiredArgsConstructor
@@ -19,6 +20,13 @@ public class AdministeredPropertyFinder {
   private final PropertyPort propertyPort;
 
   public Mono<Property> find(Id propertyId, Id userId) {
+    return findReadable(propertyId, userId)
+        .filter(property -> !property.isDeleted())
+        .switchIfEmpty(Mono.error(PropertyNotFoundException::new));
+  }
+
+  /** Includes a soft-deleted property, whose history stays readable. */
+  public Mono<Property> findReadable(Id propertyId, Id userId) {
     return propertyPort
         .findById(propertyId)
         .filter(property -> userId.equals(property.getAdminId()))

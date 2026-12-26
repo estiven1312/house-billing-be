@@ -17,8 +17,20 @@ public interface ReactivePropertyRepository extends ReactiveMongoRepository<Prop
       {
         'adminId': ?1,
         'active': ?2,
+        'deletedAt': null,
         'name': { '$regex': ?0, '$options': 'i' }
       }
       """)
   Flux<PropertyDocument> search(String namePattern, String adminId, Boolean active);
+
+  /** Like {@link #search} but also returns soft-deleted properties (history). */
+  @Query(
+      """
+      {
+        'adminId': ?1,
+        'active': ?2,
+        'name': { '$regex': ?0, '$options': 'i' }
+      }
+      """)
+  Flux<PropertyDocument> searchIncludingDeleted(String namePattern, String adminId, Boolean active);
 }

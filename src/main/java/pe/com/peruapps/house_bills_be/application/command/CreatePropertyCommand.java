@@ -1,5 +1,4 @@
 package pe.com.peruapps.house_bills_be.application.command;
 
-import pe.com.peruapps.house_bills_be.domain.vo.Id;
-
-public record CreatePropertyCommand(String name, String address, String description, Id adminId, String photoId) {}
+/** The current user becomes the admin; the photo comes with file storage (feature 17). */
+public record CreatePropertyCommand(String name, String address, String description) {}

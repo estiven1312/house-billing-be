@@ -22,6 +22,7 @@ import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationExcepti
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidPaymentProofException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidPropertyException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
 import pe.com.peruapps.house_bills_be.domain.exception.PaymentProofNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.PropertyNotFoundException;
@@ -57,7 +58,7 @@ public class ErrorResponseMapper {
               PropertyNotFoundException _,
               BillNotFoundException _ ->
               problem(HttpStatus.NOT_FOUND, error.getMessage());
-          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _ ->
+          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _, InvalidPropertyException _ ->
               problem(HttpStatus.BAD_REQUEST, error.getMessage());
           case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
           case UserAlreadyExistsException _, BillingPeriodClosedException _ ->

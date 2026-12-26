@@ -7,10 +7,12 @@ import pe.com.peruapps.house_bills_be.application.command.StartNewBillingPeriodC
 import pe.com.peruapps.house_bills_be.application.use_case.StartNewBillingPeriodUseCase;
 import pe.com.peruapps.house_bills_be.domain.entity.Bill;
 import pe.com.peruapps.house_bills_be.domain.entity.BillMonthly;
+import pe.com.peruapps.house_bills_be.domain.entity.Property;
 import pe.com.peruapps.house_bills_be.domain.entity.Tenant;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
 import pe.com.peruapps.house_bills_be.domain.port.BillMonthlyPort;
 import pe.com.peruapps.house_bills_be.domain.port.BillPort;
+import pe.com.peruapps.house_bills_be.domain.port.PropertyPort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantBillMonthlyPort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantPort;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -39,6 +41,7 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
   private final BillPort billPort;
   private final TenantPort tenantPort;
   private final TenantBillMonthlyPort tenantBillMonthlyPort;
+  private final PropertyPort propertyPort;
   private final Clock clock;
 
   @Override
@@ -55,6 +58,7 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
     YearMonth period = currentPeriod(); // same period for every bill, even if the run crosses midnight
     return billPort
         .findAll()
+        .filterWhen(this::isPropertyOpenForBilling)
         .concatMap(
             bill ->
                 openPeriod(bill, period)
@@ -67,6 +71,14 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
                               e);
                           return Mono.empty();
                         }));
+  }
+
+  /** An inactive or deleted property (or a missing one) opens no new period. */
+  private Mono<Boolean> isPropertyOpenForBilling(Bill bill) {
+    return propertyPort
+        .findById(bill.getPropertyId())
+        .map(Property::isOpenForBilling)
+        .defaultIfEmpty(Boolean.FALSE);
   }
 
   private YearMonth currentPeriod() {

@@ -29,7 +29,7 @@ class PropertyPersistenceAdapterTest {
   }
 
   private PropertyDocument document() {
-    return new PropertyDocument("property-1", "Tower", "Main St 1", "desc", true, "admin-1", null);
+    return new PropertyDocument("property-1", "Tower", "Main St 1", "desc", true, "admin-1", null, null, null);
   }
 
   @Test
@@ -38,7 +38,7 @@ class PropertyPersistenceAdapterTest {
     when(repository.search(Pattern.quote("a.*b"), "admin-1", true)).thenReturn(Flux.just(document()));
 
     // when / then
-    StepVerifier.create(adapter().search("a.*b", new Id("admin-1"), true))
+    StepVerifier.create(adapter().search("a.*b", new Id("admin-1"), true, false))
         .expectNextMatches(property -> property.getId().equals(new Id("property-1")))
         .verifyComplete();
   }
@@ -49,8 +49,17 @@ class PropertyPersistenceAdapterTest {
     when(repository.search("", "admin-1", true)).thenReturn(Flux.empty());
 
     // when / then
-    StepVerifier.create(adapter().search(null, new Id("admin-1"), true)).verifyComplete();
+    StepVerifier.create(adapter().search(null, new Id("admin-1"), true, false)).verifyComplete();
     verify(repository).search("", "admin-1", true);
+  }
+
+  @Test
+  void searchIncludingDeletedUsesTheQueryWithoutTheDeletionFilter() {
+    // given
+    when(repository.searchIncludingDeleted("", "admin-1", true)).thenReturn(Flux.just(document()));
+
+    // when / then
+    StepVerifier.create(adapter().search("", new Id("admin-1"), true, true)).expectNextCount(1).verifyComplete();
   }
 
   @Test
