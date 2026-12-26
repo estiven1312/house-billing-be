@@ -34,3 +34,7 @@ security:
     last-name: ${BOOTSTRAP_ADMIN_LAST_NAME:Admin}
     user-name: ${BOOTSTRAP_ADMIN_USER_NAME:admin}
     phone-number: ${BOOTSTRAP_ADMIN_PHONE_NUMBER:}
+
+# Run migrations before the web server starts, so no request arrives before the indexes exist.
+flamingock:
+  management-mode: INITIALIZING_BEAN
