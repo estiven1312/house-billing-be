@@ -38,6 +38,13 @@
 1. Permissions computed from the role on each request, or stored in the JWT?
 2. Does `PLATFORM_ADMIN` also manage feature flags (ADR 0006)?
 3. Bootstrap: the first `PLATFORM_ADMIN` from configuration, like the bootstrap admin?
+4. `PLATFORM_ADMIN` "cannot edit", yet it is now the only role that creates admins (decision below): add a `user:create-admin` permission to it, or give that power to another role?
+
+## Decided so far (2026-12-26)
+
+- **Only a platform admin creates admins.** Today `SecurityConfig` lets every `ADMIN` call `POST /api/v1/users` with role `ADMIN`, so a property admin can create other admins. User decision, accepting the proposal "only a platform admin can create admins": "i agree with all". Until `PLATFORM_ADMIN` exists, that gap stays open.
+- **A property admin creates only tenant accounts**, through tenant registration (feature 22), never through `POST /api/v1/users`.
+- **One role per user** stays: an `ADMIN` account cannot also be a tenant.
 
 ## Decision
 
