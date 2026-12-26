@@ -12,13 +12,13 @@ import java.math.RoundingMode;
  * <li>PROPORTIONAL: The feeAmount of the item Bill is proportional to the consumption of the
  *     tenant, but the total feeAmount of the item Bill is fixed, so the feeAmount of each tenant is
  *     calculated as (tenant consumption / total consumption) * feeAmount
- * <li>PER_TEENANT: The feeAmount of the item Bill is equal to every teenant
+ * <li>PER_TENANT: The feeAmount of the item Bill is equal to every tenant
  */
 public enum ChargeType {
   GENERAL,
   PER_CONSUME,
   PROPORTIONAL,
-  PER_TEENANT;
+  PER_TENANT;
 
   private static final int SCALE = 2;
   /**
@@ -34,7 +34,7 @@ public enum ChargeType {
    *   <li><b>PER_CONSUME</b>: multiplies the configured fee by the tenant consumption.
    *   <li><b>PROPORTIONAL</b>: distributes the tenant consumption proportionally against the total
    *       consumption; if the total consumption is zero, returns zero to avoid division by zero.
-   *   <li><b>PER_TEENANT</b>: returns the configured fee without modification.
+   *   <li><b>PER_TENANT</b>: returns the configured fee without modification.
    * </ul>
    *
    * @param item bill item configuration, including the fee amount and charge type
@@ -61,7 +61,7 @@ public enum ChargeType {
             .multiply(tenantConsumption)
             .divide(totalConsumption, SCALE, RoundingMode.CEILING);
       }
-      case PER_TEENANT -> item.getFeeAmount();
+      case PER_TENANT -> item.getFeeAmount();
     };
   }
 }

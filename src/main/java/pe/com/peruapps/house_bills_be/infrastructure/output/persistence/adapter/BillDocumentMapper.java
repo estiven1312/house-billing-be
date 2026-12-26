@@ -49,7 +49,7 @@ public class BillDocumentMapper {
         new Id(item.id()),
         item.description(),
         item.label(),
-        ChargeType.valueOf(item.chargeType()),
+        StoredChargeType.parse(item.chargeType()),
         FeeMode.valueOf(item.feeMode()),
         item.feeAmount());
   }

@@ -1,8 +1,7 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
-import lombok.Builder;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 import lombok.Getter;
-import lombok.Setter;
 
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
@@ -12,8 +11,6 @@ import java.util.List;
 import java.util.Objects;
 
 @Getter
-@Setter
-@Builder
 public class Bill {
   private Id id;
   private Id propertyId;
@@ -31,10 +28,7 @@ public class Bill {
       List<BillItem> structureOfItems) {
     this.id = Objects.requireNonNull(id, "Id cannot be null");
     this.propertyId = Objects.requireNonNull(propertyId, "PropertyId cannot be null");
-    setName(name);
-    setDescription(description);
-    this.type = Objects.requireNonNull(type, "Type cannot be null");
-    setStructureOfItems(structureOfItems);
+    apply(name, description, type, structureOfItems);
   }
 
   public static Bill create(
@@ -56,10 +50,28 @@ public class Bill {
     return new Bill(id, propertyId, name, description, type, structureOfItems);
   }
 
-  public void setName(String value) {
-    Objects.requireNonNull(value, "Name cannot be null");
-    if (value.isEmpty()) throw new IllegalArgumentException("Name cannot be empty");
-    this.name = value;
+  /**
+   * Replaces the template's content. Periods opened afterwards copy the new items; periods already
+   * opened keep the items they copied. Nothing changes when a value is invalid.
+   */
+  public void update(String name, String description, BillType type, List<BillItem> items) {
+    apply(name, description, type, items);
+  }
+
+  private void apply(String name, String description, BillType type, List<BillItem> items) {
+    requireText(name, "The bill name is required");
+    requireText(description, "The bill description is required");
+    if (type == null) throw new InvalidBillException("The bill type is required");
+    if (items == null || items.isEmpty())
+      throw new InvalidBillException("A bill needs at least one item");
+    this.name = name;
+    this.description = description;
+    this.type = type;
+    this.structureOfItems = new ArrayList<>(items);
+  }
+
+  private static void requireText(String value, String message) {
+    if (value == null || value.isBlank()) throw new InvalidBillException(message);
   }
 
   public List<BillItem> getStructureOfItems() {
@@ -71,17 +83,6 @@ public class Bill {
     this.structureOfItems.add(billItem);
   }
 
-  private void setStructureOfItems(List<BillItem> items) {
-    Objects.requireNonNull(items, "Items cannot be null");
-    if (items.isEmpty()) throw new IllegalArgumentException("Items cannot be empty");
-    this.structureOfItems = new ArrayList<>(items);
-  }
-
-  private void setDescription(String value) {
-    Objects.requireNonNull(value, "Name cannot be null");
-    if (value.isEmpty()) throw new IllegalArgumentException("Name cannot be empty");
-    this.description = value;
-  }
 
 
 }

@@ -64,7 +64,7 @@ public class BillMonthlyDocumentMapper {
   private BillMonthlyItem toDomain(BillMonthlyDocument.Item item) {
     return BillMonthlyItem.reconstitute(
         new Id(item.billItemId()),
-        ChargeType.valueOf(item.chargeType()),
+        StoredChargeType.parse(item.chargeType()),
         FeeMode.valueOf(item.feeMode()),
         item.feeAmount());
   }

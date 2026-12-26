@@ -49,4 +49,33 @@ class BillDocumentMapperTest {
         () -> assertEquals(item.getFeeMode(), restoredItem.getFeeMode()),
         () -> assertEquals(new BigDecimal("2.50"), restoredItem.getFeeAmount()));
   }
+
+  @Test
+  void aStoredLegacyPerTeenantItemReadsBackAsPerTenant() {
+    // given
+    var document =
+        new pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.BillDocument(
+            "bill-1", "property-1", "Gas", "Monthly gas",
+            new pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.BillDocument.Type("Gas", "Gas service", "m3"),
+            List.of(new pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.BillDocument.Item(
+                "item-1", "", "Maintenance", "PER_TEENANT", "FIXED", new BigDecimal("15"))));
+
+    // when
+    var restored = mapper.toDomain(document);
+
+    // then
+    assertEquals(ChargeType.PER_TENANT, restored.getStructureOfItems().getFirst().getChargeType());
+  }
+
+  @Test
+  void aPerTenantItemIsStoredWithItsNewName() {
+    // given
+    var bill =
+        Bill.create(
+            new Id("property-1"), "Gas", "Monthly gas", new BillType("Gas", "Gas service", "m3"),
+            List.of(BillItem.create("", "Maintenance", ChargeType.PER_TENANT, FeeMode.FIXED, new BigDecimal("15"))));
+
+    // when / then
+    assertEquals("PER_TENANT", mapper.toDocument(bill).items().getFirst().chargeType());
+  }
 }
