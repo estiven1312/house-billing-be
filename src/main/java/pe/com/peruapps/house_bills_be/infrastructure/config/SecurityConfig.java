@@ -54,6 +54,8 @@ public class SecurityConfig {
                     .permitAll()
                     .pathMatchers("/api/v1/users/**")
                     .hasRole(Role.ADMIN.name())
+                    .pathMatchers("/api/v1/properties/**")
+                    .hasRole(Role.ADMIN.name())
                     .pathMatchers("/api/v1/me/**")
                     .hasRole(Role.TENANT.name())
                     .anyExchange()

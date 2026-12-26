@@ -16,12 +16,15 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.com.peruapps.house_bills_be.application.exception.AccountLockedException;
 import pe.com.peruapps.house_bills_be.application.exception.InvalidRefreshTokenException;
 import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
+import pe.com.peruapps.house_bills_be.domain.exception.BillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.BillingPeriodClosedException;
 import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidPaymentProofException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
 import pe.com.peruapps.house_bills_be.domain.exception.PaymentProofNotFoundException;
+import pe.com.peruapps.house_bills_be.domain.exception.PropertyNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.TenantBillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserAlreadyExistsException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserNotFoundException;
@@ -48,9 +51,13 @@ public class ErrorResponseMapper {
           case AccessDeniedException _ -> problem(HttpStatus.FORBIDDEN, "Access denied");
           case AccountBlockedException _, ForbiddenOperationException _ ->
               problem(HttpStatus.FORBIDDEN, error.getMessage());
-          case UserNotFoundException _, TenantBillNotFoundException _, PaymentProofNotFoundException _ ->
+          case UserNotFoundException _,
+              TenantBillNotFoundException _,
+              PaymentProofNotFoundException _,
+              PropertyNotFoundException _,
+              BillNotFoundException _ ->
               problem(HttpStatus.NOT_FOUND, error.getMessage());
-          case InvalidPaymentProofException _, InvalidReadingException _ ->
+          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _ ->
               problem(HttpStatus.BAD_REQUEST, error.getMessage());
           case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
           case UserAlreadyExistsException _, BillingPeriodClosedException _ ->
