@@ -52,8 +52,8 @@ class RegisterPaymentUseCaseImplTest {
     useCase =
         new RegisterPaymentUseCaseImpl(
             currentUserPort,
+            new OwnedTenantBillFinder(tenantBillMonthlyPort, tenantPort),
             tenantBillMonthlyPort,
-            tenantPort,
             fileStoragePort,
             Clock.fixed(NOW, ZoneOffset.UTC));
     user = UserFixtures.tenant();

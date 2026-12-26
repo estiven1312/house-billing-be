@@ -157,6 +157,11 @@ public class BillMonthly {
     this.totalCharge = totalCharge;
   }
 
+  /** A COMPLETED period is closed: its readings, invoice and membership cannot change. */
+  public boolean isClosed() {
+    return this.billStatus == BillStatus.COMPLETED;
+  }
+
   public void markAsCompleted() {
     if (this.billStatus == BillStatus.COMPLETED)
       throw new IllegalStateException("Bill status must not be COMPLETED to mark as completed");

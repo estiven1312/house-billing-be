@@ -5,7 +5,7 @@
 | Bug ID | Severity | Area | Environment | Status | Fix | Summary |
 | ------ | -------- | ---- | ----------- | ------ | --- | ------- |
 | [BUG-001](bugs/BUG-001.md) | S3 | auth | both | ⬜ Open | | A burst of simultaneous wrong-password logins sent just before the limit all pass the lock check, so an attacker gets more than `max-failed-attempts` guesses. |
-| [BUG-002](bugs/BUG-002.md) | S2 | billing-period | local | ⬜ Open | | A new billing period copies the previous period's current reading on the 1st, usually still 0, and never updates it, so the next month's consumption is computed from 0. |
+| [BUG-002](bugs/BUG-002.md) | S2 | billing-period | local | 🔶 In Progress | | A new billing period copies the previous period's current reading on the 1st, usually still 0, and never updates it, so the next month's consumption is computed from 0. |
 
 ## Column legend
 

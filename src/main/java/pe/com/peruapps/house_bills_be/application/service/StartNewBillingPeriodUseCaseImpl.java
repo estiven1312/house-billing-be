@@ -108,24 +108,32 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
                     .concatMap(
                         tenant ->
                             tenantBillMonthlyPort.save(
-                                TenantBillMonthly.create(
-                                    newBillMonthly.getId(),
-                                    tenant.getId(),
-                                    openingMeasure(previousByTenantId.get(tenant.getId())),
-                                    BigDecimal.ZERO,
-                                    null,
-                                    null,
-                                    null,
-                                    null,
-                                    newBillMonthly.getItemsToCharge())))
+                                openTenantBill(
+                                    newBillMonthly, tenant, previousByTenantId.get(tenant.getId()))))
                     .then(Mono.just(newBillMonthly)));
   }
 
   /**
-   * Opening reading = previous period's closing reading. New tenants, or a first period, start at
-   * ZERO.
+   * The previous reading is the previous period's current reading, and keeps following it while
+   * that reading arrives or changes (BUG-002). A tenant without a previous period starts from an
+   * opening reading (0 until contracts carry opening readings, feature 18) that never follows.
    */
-  private BigDecimal openingMeasure(TenantBillMonthly previous) {
-    return previous == null ? BigDecimal.ZERO : previous.getCurrentMonthMeasure();
+  private TenantBillMonthly openTenantBill(
+      BillMonthly billMonthly, Tenant tenant, TenantBillMonthly previous) {
+    var tenantBill =
+        TenantBillMonthly.create(
+            billMonthly.getId(),
+            tenant.getId(),
+            previous == null ? BigDecimal.ZERO : previous.getCurrentMonthMeasure(),
+            BigDecimal.ZERO,
+            null,
+            null,
+            null,
+            null,
+            billMonthly.getItemsToCharge());
+    if (previous == null) {
+      tenantBill.markPreviousReadingAsOpening();
+    }
+    return tenantBill;
   }
 }

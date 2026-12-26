@@ -3,7 +3,9 @@ package pe.com.peruapps.house_bills_be.domain.entity;
 import lombok.Getter;
 import lombok.Setter;
 import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
+import pe.com.peruapps.house_bills_be.domain.enums.PreviousReadingSource;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.math.BigDecimal;
@@ -18,6 +20,7 @@ public class TenantBillMonthly {
   private Id billMonthlyId;
   private Id tenantId;
   private BigDecimal lastMonthMeasure;
+  private PreviousReadingSource previousReadingSource;
   private BigDecimal currentMonthMeasure;
   private String paymentBillFileId;
   private BigDecimal calculatedFee;
@@ -43,7 +46,8 @@ public class TenantBillMonthly {
       List<TenantBillMonthlyItem> feeItems,
       String observation,
       PaymentStatus paymentStatus,
-      Instant paidAt) {
+      Instant paidAt,
+      PreviousReadingSource previousReadingSource) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billMonthlyId = Objects.requireNonNull(billMonthlyId, "billMonthlyId must not be null");
     this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
@@ -58,6 +62,8 @@ public class TenantBillMonthly {
     this.observation = observation;
     this.paymentStatus = Objects.requireNonNullElse(paymentStatus, PaymentStatus.NOT_PAYED);
     this.paidAt = paidAt;
+    this.previousReadingSource =
+        Objects.requireNonNullElse(previousReadingSource, PreviousReadingSource.PREVIOUS_PERIOD);
   }
 
   public static TenantBillMonthly create(
@@ -86,7 +92,8 @@ public class TenantBillMonthly {
             .toList(),
         null,
         PaymentStatus.NOT_PAYED,
-        null);
+        null,
+        PreviousReadingSource.PREVIOUS_PERIOD);
   }
 
   public static TenantBillMonthly reconstitute(
@@ -103,7 +110,8 @@ public class TenantBillMonthly {
       String observation,
       TenantBillStatus status,
       PaymentStatus paymentStatus,
-      Instant paidAt) {
+      Instant paidAt,
+      PreviousReadingSource previousReadingSource) {
     return new TenantBillMonthly(
         id,
         billMonthlyId,
@@ -118,7 +126,8 @@ public class TenantBillMonthly {
         feeItems,
         observation,
         paymentStatus,
-        paidAt);
+        paidAt,
+        previousReadingSource);
   }
 
   public boolean isPaid() {
@@ -141,19 +150,51 @@ public class TenantBillMonthly {
     return this.lastMonthMeasure == null ? BigDecimal.ZERO : this.lastMonthMeasure;
   }
 
+  /** Saves the tenant's current reading; it must be non-negative and not below the previous one. */
   public void registerCurrentMonthMeasure(BigDecimal currentMonthMeasure) {
     if (currentMonthMeasure == null) {
-      throw new IllegalArgumentException("currentMonthMeasure must not be null");
+      throw new InvalidReadingException("The reading is required");
     }
-    if (currentMonthMeasure.compareTo(BigDecimal.ZERO) < 0) {
-      throw new IllegalArgumentException("currentMonthMeasure must not be negative");
+    if (currentMonthMeasure.signum() < 0) {
+      throw new InvalidReadingException("The reading cannot be negative");
     }
     if (currentMonthMeasure.compareTo(getLastMonthMeasure()) < 0) {
-      throw new IllegalArgumentException(
-          "currentMonthMeasure must be greater than or equal to lastMonthMeasure");
+      throw new InvalidReadingException(
+          "The reading cannot be lower than the previous reading ("
+              + getLastMonthMeasure().toPlainString()
+              + ")");
     }
     this.currentMonthMeasure = currentMonthMeasure;
     this.status = TenantBillStatus.FULFILLED;
+  }
+
+  /**
+   * Follows the previous period's closing reading when this bill's previous reading was copied
+   * from it; opening and manual previous readings are never overwritten. Returns whether it changed.
+   */
+  public boolean followPreviousPeriodReading(BigDecimal closingReading) {
+    Objects.requireNonNull(closingReading, "closingReading must not be null");
+    if (previousReadingSource != PreviousReadingSource.PREVIOUS_PERIOD
+        || closingReading.compareTo(getLastMonthMeasure()) == 0) {
+      return false;
+    }
+    this.lastMonthMeasure = closingReading;
+    return true;
+  }
+
+  /** The previous reading is this period's opening reading, so it never follows another period. */
+  public void markPreviousReadingAsOpening() {
+    this.previousReadingSource = PreviousReadingSource.OPENING;
+  }
+
+  /** A reading was sent but the previous reading followed later is higher; blocks the split. */
+  public boolean isReadingInconsistent() {
+    return status == TenantBillStatus.FULFILLED
+        && getCurrentMonthMeasure().compareTo(getLastMonthMeasure()) < 0;
+  }
+
+  public BigDecimal getConsumption() {
+    return getCurrentMonthMeasure().subtract(getLastMonthMeasure());
   }
 
   public void modifyFinalTotalFee(BigDecimal finalTotalFee, String observation) {

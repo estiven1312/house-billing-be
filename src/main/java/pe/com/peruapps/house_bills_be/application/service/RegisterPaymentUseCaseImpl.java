@@ -7,12 +7,9 @@ import org.springframework.stereotype.Service;
 import pe.com.peruapps.house_bills_be.application.command.RegisterPaymentCommand;
 import pe.com.peruapps.house_bills_be.application.use_case.RegisterPaymentUseCase;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
-import pe.com.peruapps.house_bills_be.domain.exception.TenantBillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.port.CurrentUserPort;
 import pe.com.peruapps.house_bills_be.domain.port.FileStoragePort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantBillMonthlyPort;
-import pe.com.peruapps.house_bills_be.domain.port.TenantPort;
-import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import reactor.core.publisher.Mono;
 
 /**
@@ -24,8 +21,8 @@ import reactor.core.publisher.Mono;
 public class RegisterPaymentUseCaseImpl implements RegisterPaymentUseCase {
 
   private final CurrentUserPort currentUserPort;
+  private final OwnedTenantBillFinder ownedTenantBillFinder;
   private final TenantBillMonthlyPort tenantBillMonthlyPort;
-  private final TenantPort tenantPort;
   private final FileStoragePort fileStoragePort;
   private final Clock clock;
 
@@ -33,21 +30,9 @@ public class RegisterPaymentUseCaseImpl implements RegisterPaymentUseCase {
   public Mono<TenantBillMonthly> execute(RegisterPaymentCommand command) {
     return currentUserPort
         .getFromContext()
-        .flatMap(user -> findOwnedBill(command.tenantBillMonthlyId(), user.getId()))
+        .flatMap(user -> ownedTenantBillFinder.find(command.tenantBillMonthlyId(), user.getId()))
         .flatMap(bill -> markAsPaid(bill, command))
         .flatMap(tenantBillMonthlyPort::save);
-  }
-
-  private Mono<TenantBillMonthly> findOwnedBill(Id tenantBillMonthlyId, Id userId) {
-    return tenantBillMonthlyPort
-        .findById(tenantBillMonthlyId)
-        .filterWhen(
-            bill ->
-                tenantPort
-                    .findById(bill.getTenantId())
-                    .map(tenant -> tenant.getUserId().equals(userId))
-                    .defaultIfEmpty(false))
-        .switchIfEmpty(Mono.error(TenantBillNotFoundException::new));
   }
 
   private Mono<TenantBillMonthly> markAsPaid(TenantBillMonthly bill, RegisterPaymentCommand command) {

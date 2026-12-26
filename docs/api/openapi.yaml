@@ -961,7 +961,9 @@ paths:
       description: |
         Accepted for any period that is not COMPLETED, even after the calendar month ended.
         Rejected with 409 once the admin verified it. Also updates the previous reading of my next open period of the same bill when it came from this one (BUG-002).
-      x-status: planned
+        Implemented today: JSON body only; the response has `tenantBillMonthlyId`, `previousReading`, `previousReadingSource`, `currentReading`, `consumption` and `status` (MISSING, SENT, INCONSISTENT).
+        Planned (feature 16): the multipart photo, verification (`VERIFIED`, 409 after it) and the who/when and history fields.
+      x-status: implemented
       x-backlog: 1, 16
       parameters:
         - $ref: '#/components/parameters/TenantBillMonthlyId'
@@ -979,6 +981,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Reading' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -1332,6 +1335,27 @@ paths:
         '409': { $ref: '#/components/responses/Conflict' }
 
   # ---------------------------------------------------------------- Tenant history
+  /api/v1/me/bills:
+    get:
+      operationId: listMeBills
+      tags: [Tenant history]
+      summary: My bills of the open periods, with estimated or final amounts and payment status (TENANT)
+      description: |
+        One row per bill of every period that is not COMPLETED, plus periods COMPLETED but not fully paid.
+        Amounts are estimated until the split (`estimated: true`). There is no due date in the domain yet: open question for the user.
+      x-status: planned
+      x-backlog: 1, 3, 11
+      responses:
+        '200':
+          description: Bills
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MyBill' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /api/v1/me/bills/history:
     get:
       operationId: listMeBillsHistory
@@ -1423,6 +1447,7 @@ components:
   schemas:
     Problem:
       type: object
+      required: [title, status]
       properties:
         type: { type: string }
         title: { type: string }
@@ -1465,6 +1490,7 @@ components:
 
     TokenResponse:
       type: object
+      required: [accessToken, tokenType, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt]
       properties:
         accessToken: { type: string }
         tokenType: { type: string, const: Bearer }
@@ -1491,6 +1517,7 @@ components:
 
     User:
       type: object
+      required: [id, name, lastName, email, userName, phoneNumber, role, status]
       properties:
         id: { type: string }
         name: { type: string }
@@ -1653,7 +1680,7 @@ components:
         description: { type: string }
         type:
           type: object
-          required: [label, unit]
+          required: [label, description, unit]
           properties:
             label: { type: string, examples: [Electricity] }
             description: { type: string }
@@ -1762,6 +1789,8 @@ components:
 
     Reading:
       type: object
+      description: 'Required fields are the ones implemented today (feature 1); the rest arrive with feature 16.'
+      required: [tenantBillMonthlyId, previousReading, previousReadingSource, currentReading, consumption, status]
       properties:
         tenantBillMonthlyId: { type: string }
         billName: { type: string }
@@ -1801,6 +1830,7 @@ components:
 
     Payment:
       type: object
+      required: [tenantBillMonthlyId, paid, paidAt, hasProof]
       description: |
         Implemented today: `tenantBillMonthlyId`, `paid`, `paidAt`, `hasProof`.
         Planned (feature 3 AC4d–AC4k): `status`, `paidAmount`, `finalAmount`, `balance`, `verifiedBy`, `verifiedAt`.
@@ -1880,6 +1910,29 @@ components:
             extractionStatus: { type: string, enum: [MANUAL, PENDING, DONE, FAILED] }
             extractedValues: { $ref: '#/components/schemas/InvoiceValues' }
             confirmed: { type: boolean }
+
+    MyBill:
+      type: object
+      required: [tenantBillMonthlyId, billingPeriodId, billName, billingPeriod, periodStatus, reading, estimated, payment]
+      properties:
+        tenantBillMonthlyId: { type: string }
+        billingPeriodId: { type: string }
+        propertyName: { type: string }
+        billName: { type: string }
+        unit: { type: string, examples: [kWh] }
+        billingPeriod: { type: string, examples: ['2026-12'] }
+        periodStatus: { $ref: '#/components/schemas/BillingPeriodStatus' }
+        reading: { $ref: '#/components/schemas/Reading' }
+        feeItems:
+          type: array
+          items:
+            type: object
+            properties:
+              label: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+        finalAmount: { $ref: '#/components/schemas/Money' }
+        estimated: { type: boolean, description: true until the split }
+        payment: { $ref: '#/components/schemas/Payment' }
 
     HistoryEntry:
       type: object

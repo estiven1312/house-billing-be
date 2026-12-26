@@ -4,7 +4,7 @@
 
 | # | Change name | Priority | Schema Change | Effort | Area | SDD Artifacts | Implementation | Summary | Brief |
 | - | ------------ | -------- | -------------- | ------ | ---- | -------------- | ---------------- | ------- | ----- |
-| 1 | `tenant-current-reading` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | A tenant enters their own meter reading for the current billing month only, so their consumption and fee can be calculated without the admin typing it. | [brief](features/001-tenant-current-reading.md) |
+| 1 | `tenant-current-reading` | P1 | Yes | 3 | Backend | ⬜ Pending | 🔶 In Progress | A tenant enters their own meter reading for the current billing month only, so their consumption and fee can be calculated without the admin typing it. | [brief](features/001-tenant-current-reading.md) |
 | 2 | `tenant-history-download` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A tenant downloads their own history of monthly bills (readings, consumption, fees, payment status) as a file, to check and keep their records. | [brief](features/002-tenant-history-download.md) |
 | 3 | `tenant-payment-proof` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A tenant marks a billing month as paid and uploads a screenshot, photo or PDF as proof, so the admin knows they paid and can check the proof. | [brief](features/003-tenant-payment-proof.md) |
 | 4 | `billing-run-partitions` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | The monthly billing run is split into partitions, each locked per month so only one instance processes it, repaired and retried when it fails, so every bill gets its period and tenant rows exactly once. | [brief](features/004-billing-run-partitions.md) |
