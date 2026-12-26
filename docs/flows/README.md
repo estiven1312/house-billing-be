@@ -6,11 +6,12 @@ How the main request flows of `house_bills_be` work, end to end. Keep these docu
 |------|----------|--------|
 | Login, session refresh, logout, request authentication, lockout | [authentication.md](authentication.md) | working (endpoints + MongoDB) |
 | Create user, block / unblock user, bootstrap admin | [user-management.md](user-management.md) | working (endpoints + MongoDB) |
-| Property search | [property-search.md](property-search.md) | use case + MongoDB adapter; no endpoint |
+| Property search | [property-search.md](property-search.md) | working (`GET /api/v1/properties`) |
 | Monthly billing period creation | [billing-period.md](billing-period.md) | working (scheduler + MongoDB); tenants cannot be created through the API yet |
 | Tenant marks a month paid (optional proof), payment proof download | [tenant-payment.md](tenant-payment.md) | working (endpoints + MongoDB GridFS) |
 | Tenant sends the meter reading of an open period; the next period follows it (BUG-002) | [tenant-reading.md](tenant-reading.md) | working (endpoint + MongoDB) |
 | Admin creates, lists, reads and edits bill templates; edits optionally applied to open periods | [bill-template.md](bill-template.md) | working (endpoints + MongoDB) |
+| Admin creates, lists, reads, edits, deactivates and soft-deletes properties | [property-management.md](property-management.md) | working (endpoints + MongoDB) |
 | Bill upload and data extraction | — | planned: `odd/tasks/bill-extraction.md`, ADR 0003 (draft) |
 
 The HTTP contract for the frontend, implemented and planned endpoints, is `docs/api/openapi.yaml` (OpenAPI 3.1; each operation has `x-status` and `x-backlog`). Update it with every endpoint change.

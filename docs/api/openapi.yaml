@@ -308,8 +308,9 @@ paths:
     get:
       operationId: listProperties
       tags: [Properties]
-      summary: My properties (property admin); all properties for PLATFORM_ADMIN (read-only)
-      x-status: planned
+      summary: My properties (property admin)
+      description: Only the current admin's properties. Read access for PLATFORM_ADMIN to every property comes with feature 5. `active` and `includeDeleted` accept only `true` or `false` (else 400).
+      x-status: implemented
       x-backlog: 21
       parameters:
         - { name: search, in: query, description: 'Case-insensitive "contains" on the name, matched literally', schema: { type: string } }
@@ -327,7 +328,7 @@ paths:
       operationId: postProperties
       tags: [Properties]
       summary: Create a property (the current user becomes its admin)
-      x-status: planned
+      x-status: implemented
       x-backlog: 21
       requestBody:
         required: true
@@ -336,7 +337,7 @@ paths:
             schema: { $ref: '#/components/schemas/PropertyRequest' }
       responses:
         '201':
-          description: Created
+          description: Created; `Location` header points to the property
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Property' }
@@ -348,8 +349,8 @@ paths:
     get:
       operationId: getPropertiesById
       tags: [Properties]
-      summary: One of my properties
-      x-status: planned
+      summary: 'One of my properties (also when soft-deleted, with `deleted: true`)'
+      x-status: implemented
       x-backlog: 21
       responses:
         '200':
@@ -361,8 +362,8 @@ paths:
     put:
       operationId: updatePropertiesById
       tags: [Properties]
-      summary: Edit a property
-      x-status: planned
+      summary: Edit a property (a deleted one answers 404)
+      x-status: implemented
       x-backlog: 21
       requestBody:
         required: true
@@ -381,7 +382,8 @@ paths:
       operationId: deletePropertiesById
       tags: [Properties]
       summary: Soft-delete a property (history stays readable)
-      x-status: planned
+      description: Keeps the property with who deleted it and when. It leaves the default list, cannot be edited, deactivated or deleted again (404), its bill templates answer 404, and the monthly run opens no new period for it.
+      x-status: implemented
       x-backlog: 21
       responses:
         '204': { description: Deleted }
@@ -392,7 +394,7 @@ paths:
       operationId: postPropertiesDeactivation
       tags: [Properties]
       summary: Deactivate a property (no new billing periods)
-      x-status: planned
+      x-status: implemented
       x-backlog: 21
       parameters:
         - $ref: '#/components/parameters/PropertyId'
@@ -1558,21 +1560,23 @@ components:
     PropertyRequest:
       type: object
       required: [name, address]
+      description: 'A missing name or address answers 400 with `detail` "The property name is required" or "The property address is required". The currency comes with feature 13 and the photo with feature 17.'
       properties:
         name: { type: string }
         address: { type: string }
         description: { type: string }
-        currency: { type: string, default: PEN }
 
     Property:
-      allOf:
-        - $ref: '#/components/schemas/PropertyRequest'
-        - type: object
-          properties:
-            id: { type: string }
-            adminId: { type: string }
-            active: { type: boolean }
-            deleted: { type: boolean }
+      type: object
+      required: [id, name, address, adminId, active, deleted]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        address: { type: string }
+        description: { type: string }
+        adminId: { type: string }
+        active: { type: boolean, description: 'An inactive property opens no new billing periods' }
+        deleted: { type: boolean, description: 'Soft-deleted: still readable, no longer editable' }
 
     TenantRegistrationRequest:
       type: object
