@@ -49,6 +49,10 @@ public record PaymentProof(String fileName, String contentType, byte[] content) 
     return content.clone();
   }
 
+  public StoredFile toStoredFile() {
+    return new StoredFile(fileName, contentType, content);
+  }
+
   public int size() {
     return content.length;
   }
