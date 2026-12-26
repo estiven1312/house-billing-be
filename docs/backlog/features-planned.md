@@ -9,7 +9,6 @@
 | 4 | `billing-run-partitions` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | The monthly billing run is split into partitions, each locked per month so only one instance processes it, repaired and retried when it fails, so every bill gets its period and tenant rows exactly once. | [brief](features/004-billing-run-partitions.md) |
 | 5 | `platform-admin-permissions` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A platform admin can read every account, property and bill but change nothing, enforced with method-level permissions per role (ADR 0007). | [brief](features/005-platform-admin-permissions.md) |
 | 6 | `user-password-regeneration` | P1 | No | 5 | Backend | ⬜ Pending | ⬜ Pending | A platform admin generates a new password for a locked-out user and shares it by copy, email or a WhatsApp link, without editing the account. | [brief](features/006-user-password-regeneration.md) |
-| 7 | `bill-template-api` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | A property admin creates, lists and edits bill templates whose items each have a charge type and a fixed or variable fee, so invoices split as agreed. | [brief](features/007-bill-template-api.md) |
 | 8 | `bill-invoice-upload` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A property admin uploads the monthly invoice as a PDF or photo and enters or corrects total, consumption and unit prices before the split. | [brief](features/008-bill-invoice-upload.md) |
 | 9 | `bill-invoice-ai-extraction` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | An uploaded invoice is read automatically and its total, consumption and unit prices are filled in with a confidence level, for the admin to check and edit. | [brief](features/009-bill-invoice-ai-extraction.md) |
 | 10 | `tenant-deactivation` | P1 | Yes | 3 | Backend | ⬜ Pending | ⬜ Pending | A property admin deactivates or removes a tenant from the open period (if not closed) or the next one; closed periods never change. | [brief](features/010-tenant-deactivation.md) |
@@ -55,7 +54,6 @@ Priority tier first (P1 before P2 before P3), then hard dependencies, then featu
 - `billing-run-partitions` (#4) — P1; needs the real bill, monthly-bill and tenant adapters; independent of #1–#3.
 - `platform-admin-permissions` (#5) — P1; unblocked; sets the role and permission checks the other admin endpoints rely on.
 - `user-password-regeneration` (#6) — P1; needs the PLATFORM_ADMIN role from #5.
-- `bill-template-api` (#7) — P1; unblocked; reuses `CreateBillUseCase`.
 - `bill-invoice-upload` (#8) — P1; adds file storage (ADR 0003), shared with #3.
 - `bill-invoice-ai-extraction` (#9) — P1; blocked on #8.
 - `tenant-deactivation` (#10) — P1; independent; recalculates the open period with the tenant bill calculator.

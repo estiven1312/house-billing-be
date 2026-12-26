@@ -1,0 +1,132 @@
+# 0008 — Tenant alerts by email and WhatsApp behind feature flags
+
+**Status:** Draft
+
+**Date:** 2026-12-26
+
+## Context
+
+Tenant bills have no due date. This was decided by the user and relayed by the frontend session: "there is no, but communicate with be the possibility to send alerts through whatsapp or email. Consider feature flag for the implementation proposal".
+
+Later user decisions, also relayed by the frontend session:
+
+- "consider the three enable by feature flag :) only whatsapp link when the tenant has an associated number". The three channels are automatic email, a WhatsApp link the admin taps, and automatic WhatsApp.
+- "also the sending is confdigurable. i mean, the admin of building can create an alert to repit from one day of the month to another, or a unique day, and can deactivate one :)"
+
+The proposal builds on what already exists or is planned:
+
+- Feature flags per property (ADR 0006 draft, backlog feature 20). The existing candidates are `EMAIL_SENDING` and `WHATSAPP_SENDING`.
+- An email adapter and a `wa.me` link built by the backend (backlog feature 6, `CredentialsSenderPort`). Feature 6 leaves the WhatsApp Business API out of scope.
+- A monthly scheduler with ShedLock locks (ADR 0005 draft).
+
+## Proposal
+
+### Flags
+
+Flags are set per property:
+
+| Flag | What it turns on |
+|------|------------------|
+| `TENANT_ALERTS` | the whole feature: alert definitions, sending, preferences |
+| `EMAIL_SENDING` | the email channel (shared with feature 6) |
+| `WHATSAPP_SENDING` | the `wa.me` link the admin taps (shared with feature 6) |
+| `WHATSAPP_AUTOMATIC` | messages sent by the server through the WhatsApp Business Platform (new) |
+
+A channel works only when `TENANT_ALERTS` and its own flag are both on.
+
+Both WhatsApp channels need the tenant to have a phone number. A tenant without one has no WhatsApp channel: the API reports it, and no send is attempted. When both WhatsApp flags are on, the automatic channel sends and the link stays available as a manual extra, so a tenant never gets the same alert twice automatically.
+
+### Alerts the admin configures
+
+Each alert belongs to a property and has:
+
+- **reason:** `READING_MISSING` or `BILL_NOT_FULLY_PAID`;
+- **schedule:** either a range of days of the month (`fromDay`–`toDay`) repeated at a frequency, or a single day;
+- **channels:** which channels the alert uses;
+- **active:** whether it is on. The admin can deactivate an alert.
+
+Event alerts have no schedule and go out once when the event happens. They are `AMOUNT_READY` (the split is done) and `READING_CORRECTED`, and can also be turned off.
+
+### How sending works
+
+- A daily job runs under a ShedLock lock (ADR 0005), in the property's time zone. It finds the alerts due that day and, for each, only the tenants who still need it: no reading yet, or a bill that is not fully paid (feature 3 AC4k). Alerts therefore stop by themselves once the tenant acts.
+- **Idempotency:** a record keyed by (tenant, alert, scheduled date), written before sending under a unique index, makes a re-run send nothing twice.
+- **Delivery log:** each record keeps the channel, the time, the result (sent, failed, skipped with a reason such as `NO_PHONE` or `OPTED_OUT`) and the provider's message id.
+- **Failures:** a failed send is logged and never blocks a split, a reading or a payment.
+- **Content:** the message has the property, the bill and the month, and a link to the app. Amounts and personal data are kept to a minimum.
+- **Ports:**
+  - `AlertSenderPort` has adapters for email (Spring Mail, shared with feature 6) and automatic WhatsApp (WhatsApp Cloud API over HTTP).
+  - The `wa.me` link is built by the backend and returned to the admin, never sent.
+
+### WhatsApp Business Platform requirements
+
+Checked against Meta's documentation on 2026-12-26:
+
+- **Opt-in:** "You must obtain user opt-in before sending message templates. Opt-in must clarify your business name and intent." The tenant's opt-in per channel therefore has to be stored, with its date ([About the platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/about-the-platform)).
+- **Templates:** messages that a business starts must use a template approved by Meta. Each template is categorized as authentication, marketing or utility. Reminders tied to the tenant's own bill fit **utility**. A template that Meta judges promotional is approved as marketing instead ([Template categorization](https://developers.facebook.com/documentation/business-messaging/whatsapp/templates/template-categorization)).
+- **Cost:** since 2025-07-01, Meta charges per delivered template message. The rate depends on the category and the recipient's country code. Utility templates sent outside an open customer-service window are charged, and from 2026-10-01 they are also charged inside the window. Rates change quarterly ([Pricing](https://developers.facebook.com/documentation/business-messaging/whatsapp/pricing)).
+- **Setup:** a Meta business account, a WhatsApp Business Account with a registered phone number, and an access token stored as a secret.
+
+### API sketch
+
+| Method | Path | Who |
+|--------|------|-----|
+| GET, POST | `/api/v1/properties/{propertyId}/alerts` | property admin |
+| PATCH, DELETE | `/api/v1/properties/{propertyId}/alerts/{alertId}` | property admin (PATCH also deactivates) |
+| GET | `/api/v1/billing-periods/{id}/alerts/deliveries` | property admin: what was sent |
+| POST | `/api/v1/tenant-bills/{id}/reminders` | property admin: manual reminder; returns the `wa.me` link or the email result |
+| GET, PUT | `/api/v1/me/alert-preferences` | tenant: opt-in or opt-out per channel |
+
+The capabilities endpoint (`GET /api/v1/me/capabilities`, feature 20) also lists which channels are available per tenant, so the frontend hides a channel instead of failing.
+
+## Options
+
+### A. Email + WhatsApp link first, automatic WhatsApp later (recommended)
+
+- Pros:
+  - Reuses feature 6's adapters.
+  - No Meta account, templates or per-message cost to start.
+  - Automatic WhatsApp is added later as one more adapter behind `WHATSAPP_AUTOMATIC`.
+- Cons:
+  - WhatsApp reminders stay manual until the second stage.
+
+### B. All three channels at once
+
+- Pros:
+  - The full feature in one delivery.
+- Cons:
+  - It blocks on Meta setup and template approval, which the code cannot speed up.
+  - It adds a running cost per message from day one.
+  - It is a larger, riskier first delivery.
+
+### C. A messaging provider (e.g. an aggregator) instead of the Cloud API directly
+
+- Pros:
+  - One integration for WhatsApp and SMS.
+  - Templates are managed in the provider's console.
+- Cons:
+  - Another vendor and its fees on top of Meta's.
+  - Meta's opt-in and template rules still apply.
+
+## Decision
+
+Pending. It is the user's decision, and nothing is to be built yet.
+
+## Consequences
+
+To be written when decided. Expected work:
+- feature 20 (flags) and feature 6 (email adapter) first;
+- then alert definitions, the daily job, idempotency, the delivery log and preferences;
+- then the automatic WhatsApp adapter.
+
+Rough size: 8 points with automatic WhatsApp, 5 without it. Split into two backlog features: alerts with email and link, and automatic WhatsApp.
+
+## Open questions
+
+1. Is a manual WhatsApp link enough for the first delivery (option A)?
+2. Is "a unique day" one day of every month, or one calendar date only?
+3. Which repeat frequencies are allowed inside a day range: every day, every 2 days, weekly?
+4. Should `AMOUNT_READY` and `READING_CORRECTED` exist as event alerts, and can the admin turn them off?
+5. Do tenants opt in or opt out by default per channel? WhatsApp requires an explicit opt-in.
+6. Who pays for and owns the Meta business account: one for the platform, or one per property?
+7. Can a deactivated tenant (feature 10) still receive alerts about unpaid closed bills?
