@@ -2,10 +2,12 @@ package pe.com.peruapps.house_bills_be.domain.entity;
 
 import lombok.Getter;
 import lombok.Setter;
+import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
@@ -24,6 +26,8 @@ public class TenantBillMonthly {
   private List<TenantBillMonthlyItem> feeItems;
   private String observation;
   private TenantBillStatus status;
+  private PaymentStatus paymentStatus;
+  private Instant paidAt;
 
   private TenantBillMonthly(
       Id id,
@@ -37,7 +41,9 @@ public class TenantBillMonthly {
       BigDecimal finalTotalFee,
       TenantBillStatus status,
       List<TenantBillMonthlyItem> feeItems,
-      String observation) {
+      String observation,
+      PaymentStatus paymentStatus,
+      Instant paidAt) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billMonthlyId = Objects.requireNonNull(billMonthlyId, "billMonthlyId must not be null");
     this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
@@ -50,6 +56,8 @@ public class TenantBillMonthly {
     this.status = Objects.requireNonNull(status, "tenantBillStatus must not be null");
     this.feeItems = feeItems;
     this.observation = observation;
+    this.paymentStatus = Objects.requireNonNullElse(paymentStatus, PaymentStatus.NOT_PAYED);
+    this.paidAt = paidAt;
   }
 
   public static TenantBillMonthly create(
@@ -76,6 +84,8 @@ public class TenantBillMonthly {
         feeItems.stream()
             .map(item -> TenantBillMonthlyItem.create(item.getBillItemId(), BigDecimal.ZERO))
             .toList(),
+        null,
+        PaymentStatus.NOT_PAYED,
         null);
   }
 
@@ -91,7 +101,9 @@ public class TenantBillMonthly {
       BigDecimal finalTotalFee,
       List<TenantBillMonthlyItem> feeItems,
       String observation,
-      TenantBillStatus status) {
+      TenantBillStatus status,
+      PaymentStatus paymentStatus,
+      Instant paidAt) {
     return new TenantBillMonthly(
         id,
         billMonthlyId,
@@ -104,7 +116,25 @@ public class TenantBillMonthly {
         finalTotalFee,
         status,
         feeItems,
-        observation);
+        observation,
+        paymentStatus,
+        paidAt);
+  }
+
+  public boolean isPaid() {
+    return paymentStatus == PaymentStatus.PAYED;
+  }
+
+  /**
+   * Marks this month as paid by the tenant at {@code paidAt}. The proof is optional: a new proof
+   * replaces the linked one, and no proof keeps the one already linked.
+   */
+  public void markAsPaid(Instant paidAt, String proofFileId) {
+    this.paidAt = Objects.requireNonNull(paidAt, "paidAt must not be null");
+    this.paymentStatus = PaymentStatus.PAYED;
+    if (proofFileId != null) {
+      this.paymentBillFileId = proofFileId;
+    }
   }
 
   public BigDecimal getLastMonthMeasure() {

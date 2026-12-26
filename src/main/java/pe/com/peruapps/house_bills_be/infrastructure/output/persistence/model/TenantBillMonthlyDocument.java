@@ -1,6 +1,7 @@
 package pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -19,7 +20,9 @@ public record TenantBillMonthlyDocument(
     BigDecimal finalTotalFee,
     List<Item> feeItems,
     String observation,
-    String status) {
+    String status,
+    String paymentStatus,
+    Instant paidAt) {
 
   public record Item(String id, String billMonthlyItemId, BigDecimal feeAmountCharged) {}
 }
