@@ -231,6 +231,7 @@ class AuthApiTest {
         .jsonPath("$.userName").isEqualTo("aperez-qx7k")
         .jsonPath("$.passwordHash").doesNotExist();
     assertEquals(java.util.Optional.empty(), command.getValue().userName());
+    assertEquals(java.util.Optional.empty(), command.getValue().propertyId());
   }
 
   @Test

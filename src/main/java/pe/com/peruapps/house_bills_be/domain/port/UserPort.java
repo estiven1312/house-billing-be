@@ -21,4 +21,7 @@ public interface UserPort {
   Mono<User> findByUserName(String userName);
 
   Mono<Boolean> existsByRole(Role role);
+
+  /** Removes an account; used to undo an account whose tenant could not be saved. */
+  Mono<Void> deleteById(Id id);
 }

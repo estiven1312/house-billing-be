@@ -28,6 +28,7 @@ import pe.com.peruapps.house_bills_be.application.port.PasswordHasherPort;
 import pe.com.peruapps.house_bills_be.domain.port.UserPort;
 import pe.com.peruapps.house_bills_be.domain.service.UsernameRules;
 import pe.com.peruapps.house_bills_be.domain.vo.Email;
+import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -46,7 +47,7 @@ class CreateUserUseCaseImplTest {
   }
 
   private CreateUserCommand command(Optional<String> userName) {
-    return new CreateUserCommand("Ana", "Perez", EMAIL, userName, "+51987654321", PASSWORD, Role.TENANT);
+    return new CreateUserCommand("Ana", "Perez", EMAIL, userName, "+51987654321", PASSWORD, Role.TENANT, Optional.empty());
   }
 
   @Test
@@ -114,9 +115,25 @@ class CreateUserUseCaseImplTest {
   }
 
   @Test
+  void shouldTakeTheUsernameLettersFromThePropertyWhenOneIsGiven() {
+    // given
+    var propertyId = new Id("ab12cd34-property");
+    when(usernameAssigner.assign("Ana", "Perez", Optional.of(propertyId))).thenReturn(Mono.just("aperez-ab12"));
+    when(passwordHasherPort.hash(PASSWORD)).thenReturn(Mono.just(PASSWORD_HASH));
+    when(userPort.save(any())).thenAnswer(invocation -> Mono.just(invocation.getArgument(0)));
+    var command = new CreateUserCommand(
+        "Ana", "Perez", EMAIL, Optional.empty(), "+51987654321", PASSWORD, Role.TENANT, Optional.of(propertyId));
+
+    // when / then
+    StepVerifier.create(createUserUseCase.execute(command))
+        .assertNext(user -> assertEquals("aperez-ab12", user.getUserName()))
+        .verifyComplete();
+  }
+
+  @Test
   void shouldRejectInvalidEmailBeforeAnyLookup() {
     // given
-    var invalid = new CreateUserCommand("Ana", "Perez", "bad", Optional.empty(), "+51987654321", PASSWORD, Role.TENANT);
+    var invalid = new CreateUserCommand("Ana", "Perez", "bad", Optional.empty(), "+51987654321", PASSWORD, Role.TENANT, Optional.empty());
 
     // when / then
     StepVerifier.create(createUserUseCase.execute(invalid)).expectError(IllegalArgumentException.class).verify();

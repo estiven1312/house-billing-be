@@ -9,4 +9,7 @@ public interface ReactiveTenantRepository extends ReactiveMongoRepository<Tenant
   Flux<TenantDocument> findByPropertyId(String propertyId);
 
   Flux<TenantDocument> findByUserId(String userId);
+
+  Flux<TenantDocument> findByPropertyIdAndActiveAndIdentifierDocumentTypeAndIdentifierDocumentNumber(
+      String propertyId, boolean active, String identifierDocumentType, String identifierDocumentNumber);
 }

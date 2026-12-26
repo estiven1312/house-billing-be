@@ -36,6 +36,7 @@ public class BootstrapAdminUseCaseImpl implements BootstrapAdminUseCase {
             Optional.of(command.userName()),
             command.phoneNumber(),
             command.password(),
-            Role.ADMIN));
+            Role.ADMIN,
+            Optional.empty()));
   }
 }
