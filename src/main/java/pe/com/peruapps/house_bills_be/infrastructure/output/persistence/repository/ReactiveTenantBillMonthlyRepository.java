@@ -8,4 +8,6 @@ public interface ReactiveTenantBillMonthlyRepository
     extends ReactiveMongoRepository<TenantBillMonthlyDocument, String> {
 
   Flux<TenantBillMonthlyDocument> findByBillMonthlyId(String billMonthlyId);
+
+  Flux<TenantBillMonthlyDocument> findByTenantId(String tenantId);
 }

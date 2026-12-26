@@ -9,4 +9,7 @@ public interface TenantBillMonthlyPort {
     Mono<TenantBillMonthly> save(TenantBillMonthly tenantBillMonthly);
     Mono<TenantBillMonthly> findById(Id id);
     Flux<TenantBillMonthly> findByBillMonthlyId(Id billMonthlyId);
+
+    /** Every monthly bill of one tenancy, in no particular order. */
+    Flux<TenantBillMonthly> findByTenantId(Id tenantId);
 }
