@@ -37,8 +37,8 @@ sequenceDiagram
 ```
 billingMonth,billName,lastReading,currentReading,consumption,finalFee,amountStatus,paymentStatus,paidDate
 2026-11,Bill Electricity - NOVEMBER - 2026,3900,4000,100,67.30,FINAL,PAID,2026-11-28T15:10:00Z
-2026-12,"Water, main",120,,,,,NOT_PAID,
-2026-12,'=Gas,50,80,30,25.00,ESTIMATED,NOT_PAID,
+2026-12,Bill Gas - DECEMBER - 2026,50,80,30,25.00,ESTIMATED,NOT_PAID,
+2026-12,"Bill Water, main - DECEMBER - 2026",120,,,,,NOT_PAID,
 ```
 
 ## Rules
@@ -48,7 +48,7 @@ billingMonth,billName,lastReading,currentReading,consumption,finalFee,amountStat
 - **Order:** by billing month, then bill name.
 - **Missing values** are empty cells: a reading not sent (and so the consumption), a fee not calculated yet, the paid date of an unpaid month.
 - **Fee:** the final fee of the tenant bill, else its calculated fee when not zero. `amountStatus` is `FINAL` once the billing period is `COMPLETED` and `ESTIMATED` before; it is empty when there is no fee.
-- **CSV format:** RFC 4180, UTF-8, CRLF line ends, header row. A field with a comma, a quote or a newline is quoted and its quotes are doubled. Bill names are admin-entered text, so a name starting with `=`, `+`, `-` or `@` gets a leading `'` to stop spreadsheets from running it as a formula.
+- **CSV format:** RFC 4180, UTF-8, CRLF line ends, header row. A field with a comma, a quote or a newline is quoted and its quotes are doubled. A bill name starting with `=`, `+`, `-`, `@`, a tab or a carriage return gets a leading `'` to stop spreadsheets from running it as a formula; monthly names start with `Bill `, so this is only a safeguard.
 - **Streaming:** the CSV is written row by row as `Flux<DataBuffer>` in the web layer (`TenantHistoryCsvWriter`); the use case returns domain-level entries and knows nothing about CSV. Errors are raised before the first byte (range and `Accept` checks).
 
 ## Errors
