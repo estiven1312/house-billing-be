@@ -4,7 +4,6 @@
 
 | # | Change name | Priority | Schema Change | Effort | Area | SDD Artifacts | Implementation | Summary | Brief |
 | - | ------------ | -------- | -------------- | ------ | ---- | -------------- | ---------------- | ------- | ----- |
-| 1 | `tenant-current-reading` | P1 | Yes | 3 | Backend | ⬜ Pending | 🔶 In Progress | A tenant enters their own meter reading for the current billing month only, so their consumption and fee can be calculated without the admin typing it. | [brief](features/001-tenant-current-reading.md) |
 | 2 | `tenant-history-download` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A tenant downloads their own history of monthly bills (readings, consumption, fees, payment status) as a file, to check and keep their records. | [brief](features/002-tenant-history-download.md) |
 | 3 | `tenant-payment-proof` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | A tenant marks a billing month as paid and uploads a screenshot, photo or PDF as proof, so the admin knows they paid and can check the proof. | [brief](features/003-tenant-payment-proof.md) |
 | 4 | `billing-run-partitions` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | The monthly billing run is split into partitions, each locked per month so only one instance processes it, repaired and retried when it fails, so every bill gets its period and tenant rows exactly once. | [brief](features/004-billing-run-partitions.md) |
@@ -51,8 +50,7 @@
 
 Priority tier first (P1 before P2 before P3), then hard dependencies, then feature number. Not a schedule — a reasoning aid for `features-next` and for whoever is picking up the next feature by hand. Re-derive this whenever priorities, dependencies, or the feature set change; don't let it silently drift. A plain bullet list — list position (not a printed number) is what encodes order, so inserting an entry never touches any other line.
 
-- `tenant-current-reading` (#1) — P1; first, it builds the tenant and monthly-bill adapters the other two read.
-- `tenant-history-download` (#2) — P1; reads the data feature 1 makes available.
+- `tenant-history-download` (#2) — P1; reads the data feature 1 makes available (feature 1 implemented).
 - `tenant-payment-proof` (#3) — P1; adds file storage (shared with bill-extraction, ADR 0003).
 - `billing-run-partitions` (#4) — P1; needs the real bill, monthly-bill and tenant adapters; independent of #1–#3.
 - `platform-admin-permissions` (#5) — P1; unblocked; sets the role and permission checks the other admin endpoints rely on.

@@ -5,7 +5,6 @@
 | Bug ID | Severity | Area | Environment | Status | Fix | Summary |
 | ------ | -------- | ---- | ----------- | ------ | --- | ------- |
 | [BUG-001](bugs/BUG-001.md) | S3 | auth | both | ⬜ Open | | A burst of simultaneous wrong-password logins sent just before the limit all pass the lock check, so an attacker gets more than `max-failed-attempts` guesses. |
-| [BUG-002](bugs/BUG-002.md) | S2 | billing-period | local | 🔶 In Progress | | A new billing period copies the previous period's current reading on the 1st, usually still 0, and never updates it, so the next month's consumption is computed from 0. |
 
 ## Column legend
 
@@ -25,5 +24,4 @@ Details for every bug live in `bugs/BUG-NNN.md`, linked from its row.
 
 Severity tier first (S1 before S2 before S3 before S4), then blast radius / how often it bites, then quick-win effort, then bug number. Not a schedule — a reasoning aid for `bugs-next` and for whoever picks up the next fix by hand. Re-derive whenever the bug set or severities change. A plain bullet list — list position (not a printed number) is what encodes order, so inserting an entry never touches any other line.
 
-- BUG-002 — A new billing period opens with a previous reading of 0 (S2; wrong bills every month for every metered bill; local)
 - BUG-001 — Concurrent failed logins can exceed the lockout limit (S3; only open bug; needs a concurrent burst against one account; both)

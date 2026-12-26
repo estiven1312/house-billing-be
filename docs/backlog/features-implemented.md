@@ -4,6 +4,7 @@
 
 | # | Change name | Priority | Schema Change | Effort | Area | Details |
 | - | ------------ | -------- | -------------- | ------ | ---- | -------------------- |
+| 1 | `tenant-current-reading` | P1 | Yes | 3 | Backend | [brief](features/001-tenant-current-reading.md) · archived 2026-12-26 |
 
 ## Dependencies (Historical)
 
