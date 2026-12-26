@@ -10,6 +10,7 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -148,6 +149,16 @@ public class TenantBillMonthly {
 
   public BigDecimal getLastMonthMeasure() {
     return this.lastMonthMeasure == null ? BigDecimal.ZERO : this.lastMonthMeasure;
+  }
+
+  /** One fee item per item of the period, not charged yet; the split fills the amounts. */
+  public void replaceFeeItems(List<BillMonthlyItem> periodItems) {
+    Objects.requireNonNull(periodItems, "periodItems must not be null");
+    this.feeItems =
+        new ArrayList<>(
+            periodItems.stream()
+                .map(item -> TenantBillMonthlyItem.create(item.getBillItemId(), BigDecimal.ZERO))
+                .toList());
   }
 
   /** Saves the tenant's current reading; it must be non-negative and not below the previous one. */

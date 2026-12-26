@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
+import pe.com.peruapps.house_bills_be.domain.exception.BillingPeriodClosedException;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import pe.com.peruapps.house_bills_be.domain.enums.BillStatus;
@@ -11,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.stream.Collectors;
@@ -23,7 +25,7 @@ public class BillMonthly {
   private final Id billId;
   private final YearMonth billingPeriod;
   private final String name;
-  private final List<BillMonthlyItem> itemsToCharge;
+  private List<BillMonthlyItem> itemsToCharge;
 
   /**
    * Represents the consumption and charge for the current bill, which may differ from the total
@@ -155,6 +157,33 @@ public class BillMonthly {
       throw new IllegalArgumentException("totalCharge must not be below ZERO (0)");
     this.totalConsumption = totalConsumption;
     this.totalCharge = totalCharge;
+  }
+
+  /**
+   * Takes the items of an edited bill template. A COMPLETED period never changes. A VARIABLE amount
+   * already completed in this period is kept while the item stays VARIABLE.
+   */
+  public void replaceItems(List<BillItem> templateItems) {
+    if (isClosed()) throw new BillingPeriodClosedException();
+    if (templateItems == null || templateItems.isEmpty())
+      throw new IllegalArgumentException("itemsToCharge must not be null or empty");
+    var current =
+        itemsToCharge.stream()
+            .collect(Collectors.toMap(BillMonthlyItem::getBillItemId, item -> item));
+    this.itemsToCharge =
+        new ArrayList<>(
+            templateItems.stream().map(item -> toPeriodItem(item, current.get(item.getId()))).toList());
+  }
+
+  private static BillMonthlyItem toPeriodItem(BillItem templateItem, BillMonthlyItem currentItem) {
+    var keepsCompletedAmount =
+        templateItem.getFeeMode() == FeeMode.VARIABLE
+            && currentItem != null
+            && currentItem.getFeeMode() == FeeMode.VARIABLE
+            && currentItem.getFeeAmount().signum() > 0;
+    if (!keepsCompletedAmount) return BillMonthlyItem.createFromBillItem(templateItem);
+    return BillMonthlyItem.reconstitute(
+        templateItem.getId(), templateItem.getChargeType(), FeeMode.VARIABLE, currentItem.getFeeAmount());
   }
 
   /** A COMPLETED period is closed: its readings, invoice and membership cannot change. */

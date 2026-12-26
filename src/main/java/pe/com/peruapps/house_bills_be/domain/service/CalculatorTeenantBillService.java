@@ -1,5 +1,7 @@
 package pe.com.peruapps.house_bills_be.domain.service;
 
+import pe.com.peruapps.house_bills_be.domain.enums.FeeMode;
+import pe.com.peruapps.house_bills_be.domain.exception.PendingVariableItemsException;
 import pe.com.peruapps.house_bills_be.domain.entity.BillMonthly;
 import pe.com.peruapps.house_bills_be.domain.entity.BillMonthlyItem;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
@@ -21,10 +23,21 @@ public class CalculatorTeenantBillService {
     if (billMonthly.getBillStatus() != BillStatus.FULFILLED)
       throw new IllegalStateException("billMonthly must be in DECLARED status");
     validateTenants(tenantBills);
+    validateNoPendingVariableItems(billMonthly);
     calculateTenantFee(billMonthly, tenantBills);
     calculateExtraChargesOrDiscounts(billMonthly, tenantBills);
     setTotalConsumptionInBill(billMonthly, tenantBills);
     billMonthly.markAsCompleted();
+  }
+
+  /** A VARIABLE item still at 0 waits for the month's invoice, so nothing can be split yet. */
+  private void validateNoPendingVariableItems(BillMonthly billMonthly) {
+    var pending =
+        billMonthly.getItemsToCharge().stream()
+            .filter(item -> item.getFeeMode() == FeeMode.VARIABLE && item.getFeeAmount().signum() == 0)
+            .map(BillMonthlyItem::getBillItemId)
+            .toList();
+    if (!pending.isEmpty()) throw new PendingVariableItemsException(pending);
   }
 
   private void validateTenants(List<TenantBillMonthly> tenants) {

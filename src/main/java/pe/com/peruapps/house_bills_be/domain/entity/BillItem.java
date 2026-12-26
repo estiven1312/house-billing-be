@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 import lombok.Getter;
 import pe.com.peruapps.house_bills_be.domain.enums.ChargeType;
 import pe.com.peruapps.house_bills_be.domain.enums.FeeMode;
@@ -51,26 +52,37 @@ public class BillItem {
     return new BillItem(id, description, label, chargeType, feeMode, feeAmount);
   }
 
+  /**
+   * A FIXED fee must be greater than 0. A VARIABLE fee may be 0 (or absent, stored as 0): it means
+   * "pending", to be completed from each month's invoice.
+   */
   private void setFeeAmount(BigDecimal fee) {
-    if (fee == null) throw new IllegalArgumentException("feeAmount must not be null");
-    if (fee.compareTo(BigDecimal.ZERO) <= 0)
-      throw new IllegalArgumentException("feeAmount must not be below or equals to ZERO (0)");
+    if (feeMode == FeeMode.FIXED) {
+      if (fee == null || fee.signum() <= 0)
+        throw new InvalidBillException("A FIXED fee amount must be greater than 0");
+      this.feeAmount = fee;
+      return;
+    }
+    if (fee == null) {
+      this.feeAmount = BigDecimal.ZERO;
+      return;
+    }
+    if (fee.signum() < 0) throw new InvalidBillException("The fee amount cannot be negative");
     this.feeAmount = fee;
   }
 
   private void setChargeType(ChargeType type) {
-    if (type == null) throw new IllegalArgumentException("chargeType must not be null");
+    if (type == null) throw new InvalidBillException("The item charge type is required");
     this.chargeType = type;
   }
 
   private void setFeeMode(FeeMode mode) {
-    if (mode == null) throw new IllegalArgumentException("feeMode must not be null");
+    if (mode == null) throw new InvalidBillException("The item fee mode is required");
     this.feeMode = mode;
   }
 
   private void setLabel(String label) {
-    if (label == null) throw new IllegalArgumentException("label must not be null");
-    if (label.isEmpty()) throw new IllegalArgumentException("label must not be empty");
+    if (label == null || label.isBlank()) throw new InvalidBillException("The item label is required");
     this.label = label;
   }
 

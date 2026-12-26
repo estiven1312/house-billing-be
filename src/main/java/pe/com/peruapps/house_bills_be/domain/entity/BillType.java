@@ -1,14 +1,18 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
-import java.util.Objects;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 
+/** What a bill measures, e.g. Electricity in kWh. */
 public record BillType(String label, String description, String unit) {
   public BillType {
-    Objects.requireNonNull(label, "Label cannot be null");
-    if (label.isEmpty()) throw new IllegalArgumentException("Label cannot be empty");
-    Objects.requireNonNull(description, "Description cannot be null");
-    if (description.isEmpty()) throw new IllegalArgumentException("Description cannot be empty");
-    Objects.requireNonNull(unit, "Unit cannot be null");
-    if (unit.isEmpty()) throw new IllegalArgumentException("Unit cannot be empty");
+    requireText(label, "The bill type label is required");
+    requireText(description, "The bill type description is required");
+    requireText(unit, "The bill type unit is required");
+  }
+
+  private static void requireText(String value, String message) {
+    if (value == null || value.isBlank()) {
+      throw new InvalidBillException(message);
+    }
   }
 }
