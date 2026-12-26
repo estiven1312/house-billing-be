@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.stereotype.Component;
@@ -17,6 +18,9 @@ import pe.com.peruapps.house_bills_be.application.exception.InvalidRefreshTokenE
 import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
 import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidPaymentProofException;
+import pe.com.peruapps.house_bills_be.domain.exception.PaymentProofNotFoundException;
+import pe.com.peruapps.house_bills_be.domain.exception.TenantBillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserAlreadyExistsException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserNotFoundException;
 import reactor.core.publisher.Mono;
@@ -42,7 +46,10 @@ public class ErrorResponseMapper {
           case AccessDeniedException _ -> problem(HttpStatus.FORBIDDEN, "Access denied");
           case AccountBlockedException _, ForbiddenOperationException _ ->
               problem(HttpStatus.FORBIDDEN, error.getMessage());
-          case UserNotFoundException _ -> problem(HttpStatus.NOT_FOUND, error.getMessage());
+          case UserNotFoundException _, TenantBillNotFoundException _, PaymentProofNotFoundException _ ->
+              problem(HttpStatus.NOT_FOUND, error.getMessage());
+          case InvalidPaymentProofException _ -> problem(HttpStatus.BAD_REQUEST, error.getMessage());
+          case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
           case UserAlreadyExistsException _ -> problem(HttpStatus.CONFLICT, error.getMessage());
           case ResponseStatusException status -> problem(status.getStatusCode(), status.getReason());
           case IllegalArgumentException invalid -> {

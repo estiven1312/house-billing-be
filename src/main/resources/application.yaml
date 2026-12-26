@@ -1,4 +1,9 @@
 spring:
+  webflux:
+    multipart:
+      # Payment proofs are at most 10 MB; a part above this is rejected while it is read.
+      max-disk-usage-per-part: 11MB
+      max-parts: 4
   application:
     name: house_bills_be
   mongodb:
