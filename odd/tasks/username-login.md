@@ -31,7 +31,7 @@ Assumptions:
 | T1 | S1, S7 | inline | ✅ | e74b50f |
 | T2 | S5 | inline | ✅ | bc2e3ac |
 | T3 | S2, S3, S4, S6, S7 | inline | ✅ | cac3663 |
-| T4 | S3, S6, S8 | inline | ✅ | (docs commit) |
+| T4 | S3, S6, S8 | inline | ✅ | cac3663, 1a77161 |
 
 - T1: username rules in the domain, a random-letters port, and assigning a free username (collision suffix, retry on a concurrent duplicate).
 - T2: Flamingock change `_0004`, which backfills usernames and swaps the unique index from email to username.

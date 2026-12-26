@@ -22,9 +22,6 @@ Login is handled by this API. It issues a short-lived **access token** (JWT) and
 
 Since backlog feature 24, accounts may share an email, so login uses the **username**. It is generated when the account is created (see [user-management.md](user-management.md)) and matched in lowercase; ` APerez-QX7K ` finds `aperez-qx7k`. The 401 text is unchanged.
 
-```text
-```
-
 ```mermaid
 sequenceDiagram
     participant C as Client
