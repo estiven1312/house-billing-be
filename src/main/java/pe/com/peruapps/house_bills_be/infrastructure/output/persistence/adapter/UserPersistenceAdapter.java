@@ -39,6 +39,16 @@ public class UserPersistenceAdapter implements UserPort {
   }
 
   @Override
+  public Mono<Boolean> existsByUserName(String userName) {
+    return userRepository.existsByUserName(userName);
+  }
+
+  @Override
+  public Mono<User> findByUserName(String userName) {
+    return userRepository.findByUserName(userName).map(userDocumentMapper::toDomain);
+  }
+
+  @Override
   public Mono<Boolean> existsByEmail(Email email) {
     return userRepository.existsByEmail(email.value());
   }
