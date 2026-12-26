@@ -40,7 +40,8 @@ class LoginAttemptSecurityAdapterTest {
   @BeforeEach
   void setUp() {
     var properties =
-        new AuthSecurityProperties(null, new AuthSecurityProperties.Login(5, LOCK_DURATION, FAILURE_WINDOW), null);
+        new AuthSecurityProperties(
+            null, new AuthSecurityProperties.Login(5, LOCK_DURATION, FAILURE_WINDOW), null);
     adapter =
         new LoginAttemptSecurityAdapter(
             loginAttemptRepository, properties, Clock.fixed(NOW, ZoneOffset.UTC));
