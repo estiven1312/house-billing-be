@@ -37,7 +37,7 @@ sequenceDiagram
             UC->>BM: save BillMonthly.create(bill, period)
             UC->>T: findByPropertyId(bill.propertyId), active only
             loop each active tenant
-                UC->>TB: save TenantBillMonthly (opening reading = previous closing reading, or 0)
+                UC->>TB: save TenantBillMonthly (previous reading = previous current reading [PREVIOUS_PERIOD], or 0 [OPENING])
             end
         end
     end
@@ -51,7 +51,7 @@ A single bill can also be opened with `execute(new StartNewBillingPeriodCommand(
 
 - **Idempotent:** running twice in the same month returns the existing period instead of creating a duplicate. The unique index on `(billId, billingPeriod)` (Flamingock change `_0003__CreateBillingIndexes`) stops concurrent runs too: the losing save fails with `BillingPeriodAlreadyExistsException`, and that bill is logged and skipped.
 - **One row per tenant:** the unique index on `(billMonthlyId, tenantId)` rejects a second `TenantBillMonthly` for the same tenant and period (`TenantBillAlreadyExistsException`).
-- **Opening reading:** taken from the previous period's closing reading (`currentMonthMeasure`); new tenants or a first period start at 0.
+- **Previous reading:** copied from the previous period's current reading (`currentMonthMeasure`) with `previousReadingSource = PREVIOUS_PERIOD`. On the 1st that reading is usually not sent yet, so the copy is often 0; it keeps following the previous period when the tenant sends or corrects it (BUG-002, see [tenant-reading.md](tenant-reading.md)). New tenants or a first period start at 0 with `previousReadingSource = OPENING`, which never follows another period.
 
 ## Known limitations
 

@@ -16,9 +16,11 @@ import org.springframework.web.server.ResponseStatusException;
 import pe.com.peruapps.house_bills_be.application.exception.AccountLockedException;
 import pe.com.peruapps.house_bills_be.application.exception.InvalidRefreshTokenException;
 import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
+import pe.com.peruapps.house_bills_be.domain.exception.BillingPeriodClosedException;
 import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidPaymentProofException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
 import pe.com.peruapps.house_bills_be.domain.exception.PaymentProofNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.TenantBillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserAlreadyExistsException;
@@ -48,9 +50,11 @@ public class ErrorResponseMapper {
               problem(HttpStatus.FORBIDDEN, error.getMessage());
           case UserNotFoundException _, TenantBillNotFoundException _, PaymentProofNotFoundException _ ->
               problem(HttpStatus.NOT_FOUND, error.getMessage());
-          case InvalidPaymentProofException _ -> problem(HttpStatus.BAD_REQUEST, error.getMessage());
+          case InvalidPaymentProofException _, InvalidReadingException _ ->
+              problem(HttpStatus.BAD_REQUEST, error.getMessage());
           case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
-          case UserAlreadyExistsException _ -> problem(HttpStatus.CONFLICT, error.getMessage());
+          case UserAlreadyExistsException _, BillingPeriodClosedException _ ->
+              problem(HttpStatus.CONFLICT, error.getMessage());
           case ResponseStatusException status -> problem(status.getStatusCode(), status.getReason());
           case IllegalArgumentException invalid -> {
             log.debug("Invalid argument in {} {}: {}", request.method(), request.path(), invalid.getMessage());
