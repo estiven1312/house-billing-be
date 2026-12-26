@@ -262,4 +262,19 @@ class PaymentApiTest {
     client.get().uri("/api/v1/tenant-bills/tbm-1/payment-proof").exchange().expectStatus().isUnauthorized();
     verifyNoInteractions(getPaymentProofUseCase);
   }
+
+  @Test
+  void aPartOverTheMultipartLimitIsRejectedWithoutCallingTheUseCase() {
+    // given
+    byte[] huge = new byte[12 * 1024 * 1024];
+    System.arraycopy(PDF, 0, huge, 0, PDF.length);
+
+    // when / then
+    client.post().uri("/api/v1/me/bills/tbm-1/payment")
+        .header(HttpHeaders.AUTHORIZATION, bearer(Role.TENANT))
+        .body(BodyInserters.fromMultipartData(withFile("huge.pdf", huge).build()))
+        .exchange()
+        .expectStatus().isBadRequest();
+    verifyNoInteractions(registerPaymentUseCase);
+  }
 }

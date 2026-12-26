@@ -130,4 +130,42 @@ class RegisterPaymentUseCaseImplTest {
         .expectError(TenantBillNotFoundException.class)
         .verify();
   }
+
+  @Test
+  void aProofSentAfterPayingWithoutOneIsLinkedAndTheDateUpdated() {
+    // given
+    givenTheStoredBill();
+    bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), null);
+    when(fileStoragePort.store(any(StoredFile.class))).thenReturn(Mono.just("file-1"));
+    when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
+    var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
+
+    // when / then
+    StepVerifier.create(useCase.execute(command))
+        .assertNext(
+            saved ->
+                assertAll(
+                    () -> assertEquals("file-1", saved.getPaymentBillFileId()),
+                    () -> assertEquals(NOW, saved.getPaidAt())))
+        .verifyComplete();
+  }
+
+  @Test
+  void aNewProofReplacesTheLinkedOneAndUpdatesTheDate() {
+    // given
+    givenTheStoredBill();
+    bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), "old-file");
+    when(fileStoragePort.store(any(StoredFile.class))).thenReturn(Mono.just("new-file"));
+    when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
+    var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
+
+    // when / then
+    StepVerifier.create(useCase.execute(command))
+        .assertNext(
+            saved ->
+                assertAll(
+                    () -> assertEquals("new-file", saved.getPaymentBillFileId()),
+                    () -> assertEquals(NOW, saved.getPaidAt())))
+        .verifyComplete();
+  }
 }
