@@ -151,6 +151,30 @@ class RegisterReadingUseCaseImplTest {
   }
 
   @Test
+  void aNextPeriodWithAManualPreviousReadingIsNotChanged() {
+    // given
+    givenDecemberIsOpen();
+    var january = givenJanuaryExists();
+    var januaryBill =
+        TenantBillMonthly.reconstitute(
+            new pe.com.peruapps.house_bills_be.domain.vo.Id("jan-row"), january.getId(), tenant.getId(),
+            new BigDecimal("4095"), BigDecimal.ZERO, null, null, null, null, List.of(), null,
+            pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus.IN_PROGRESS,
+            pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus.NOT_PAYED, null,
+            pe.com.peruapps.house_bills_be.domain.enums.PreviousReadingSource.MANUAL);
+    when(tenantBillMonthlyPort.findByBillMonthlyId(january.getId())).thenReturn(Flux.just(januaryBill));
+
+    // when
+    StepVerifier.create(useCase.execute(new RegisterReadingCommand(decemberBill.getId(), new BigDecimal("4100"))))
+        .expectNextCount(1)
+        .verifyComplete();
+
+    // then
+    assertEquals(new BigDecimal("4095"), januaryBill.getLastMonthMeasure());
+    verify(tenantBillMonthlyPort, never()).save(januaryBill);
+  }
+
+  @Test
   void aCompletedNextPeriodIsNeverChanged() {
     // given
     givenDecemberIsOpen();
