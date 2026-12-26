@@ -7,6 +7,11 @@ spring:
     database: house_bills_db
     username: root
     password: example
+  data:
+    mongodb:
+      representation:
+        # Store amounts as exact decimals (Decimal128), not as strings.
+        big-decimal: decimal128
 billing:
   # Business time zone: decides which month "now" is.
   zone: America/Lima
