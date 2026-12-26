@@ -52,7 +52,7 @@ class AuthTokenSecurityAdapterTest {
         new AuthSecurityProperties(
             new AuthSecurityProperties.Jwt(
                 SECRET, "house-bills-be", Duration.ofMinutes(15), Duration.ofDays(7)),
-            new AuthSecurityProperties.Login(5, Duration.ofMinutes(15)),
+            new AuthSecurityProperties.Login(5, Duration.ofMinutes(15), Duration.ofMinutes(15)),
             null);
     var encoder = NimbusJwtEncoder.withSecretKey(key).algorithm(MacAlgorithm.HS256).build();
     adapter =

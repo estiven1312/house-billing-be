@@ -20,10 +20,13 @@ public record AuthSecurityProperties(Jwt jwt, Login login, BootstrapAdmin bootst
     }
   }
 
-  public record Login(int maxFailedAttempts, Duration lockDuration) {
+  public record Login(int maxFailedAttempts, Duration lockDuration, Duration failureWindow) {
     public Login {
       if (maxFailedAttempts < 1) {
         throw new IllegalArgumentException("security.login.max-failed-attempts must be positive");
+      }
+      if (failureWindow == null || failureWindow.isNegative() || failureWindow.isZero()) {
+        throw new IllegalArgumentException("security.login.failure-window must be positive");
       }
     }
   }

@@ -44,7 +44,7 @@ sequenceDiagram
         UC-->>C: 401 Invalid email or password
     end
     alt wrong password
-        UC->>LA: registerFailure (atomic $inc, lock at limit)
+        UC->>LA: registerFailure (one atomic update: window, lock at limit)
         UC-->>C: 401 Invalid email or password
     else correct password
         UC->>UC: user.ensureIsActive()
@@ -79,21 +79,26 @@ Configured in `security.login` (not a business rule):
 
 | Property | Default | Meaning |
 |---|---|---|
-| `max-failed-attempts` | 5 | consecutive failures that lock the account |
+| `max-failed-attempts` | 5 | failures within the window that lock the account |
 | `lock-duration` | 15m | how long the lock lasts |
+| `failure-window` | 15m | how far back failures count ([ADR 0001](../decisions/0001-login-failure-window.md)) |
 
-`LoginAttemptSecurityAdapter` keeps one document per user in `login_attempts` (`_id` = user id):
+**Rule:** the account is locked when `max-failed-attempts` failures happened within `failure-window`. Failures spread out over a longer time never lock it (e.g. failures at minutes 0, 14, 28, 42 and 56 do not).
 
-1. `incrementFailedAttempts` — atomic `$inc`. If no document exists (first failure) it inserts `{failedAttempts: 1}`; if a concurrent first failure inserted it first, the duplicate `_id` is caught and the increment retried.
-2. When the count reaches the limit, `lockUntil` sets `lockedUntil = now + lock-duration` and resets the count, so counting starts over after the lock expires.
-3. A successful login deletes the document.
+`LoginAttemptSecurityAdapter` keeps one document per user in `login_attempts` (`_id` = user id): `{failures: [server times], lockedUntil, expiresAt}`. Each failure runs **one** atomic pipeline update (`ReactiveLoginAttemptRepository.recordFailure`):
+
+1. Keep the failures newer than `now - failure-window`, add `now`, keep the last `max-failed-attempts`. Old failures stop counting here, whether or not MongoDB has deleted the document yet.
+2. If `max-failed-attempts` failures remain, set `lockedUntil = now + lock-duration` and empty the list, so counting starts over after the lock.
+3. Set `expiresAt` to the later of `now + failure-window` and `lockedUntil`. A TTL index on `expiresAt` deletes idle documents; this is cleanup only, never part of the lock decision. Drop the `failedAttempts` counter left by earlier versions (an active `lockedUntil` from them is kept).
+
+If no document exists (first failure) the adapter inserts `{failures: [now]}` (already locked when the limit is 1); if a concurrent first failure inserted it first, the duplicate `_id` is caught and the update retried. A successful login deletes the document.
 
 ### Concurrent failures of the same user
 
 | Case | What happens | Result |
 |---|---|---|
-| Counter exists (e.g. 3) | both requests run `$inc`, which MongoDB applies atomically: 4, then 5 | nothing lost; both may set the lock, which is harmless |
-| First failure, no counter | both `$inc` match nothing; both insert `{_id: user, failedAttempts: 1}`; the unique `_id` accepts one, the other gets `DuplicateKeyException` and runs `$inc` instead | count = 2, correct |
+| Document exists | each request runs the pipeline update; MongoDB applies updates to one document one at a time | nothing lost; exactly one update reaches the limit and sets the lock |
+| First failure, no document | both updates match nothing; both insert; the unique `_id` accepts one, the other gets `DuplicateKeyException` and runs the update instead | 2 failures recorded, correct |
 
 Not covered: the lock is checked before the failure is recorded, so a burst of simultaneous requests sent just before the limit can all be checked before the lock is written.
 
@@ -190,10 +195,10 @@ Path rules (`SecurityConfig`):
 | Collection | Content | Indexes |
 |---|---|---|
 | `refresh_tokens` | `userId`, `tokenDigest`, `expiresAt`, `revoked` | unique `tokenDigest`; `userId`; TTL on `expiresAt` (expired tokens are deleted automatically) |
-| `login_attempts` | `_id` = user id, `failedAttempts`, `lockedUntil` | `_id` |
+| `login_attempts` | `_id` = user id, `failures`, `lockedUntil`, `expiresAt` | `_id`; TTL on `expiresAt` (idle documents are deleted automatically) |
 
 ## Known limitations
 
 - A blocked user's access token stays valid until it expires (≤ 15 min).
 - If issuing new tokens fails after the old refresh token was used up, the user must log in again.
-- `login_attempts` documents have no TTL.
+- The lockout rule has no MongoDB integration test in the suite (no Testcontainers yet); the pipeline update was checked by hand against MongoDB 7.

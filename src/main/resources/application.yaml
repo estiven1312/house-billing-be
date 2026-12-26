@@ -21,9 +21,11 @@ security:
     access-token-validity: 15m
     refresh-token-validity: 7d
   login:
-    # Brute-force protection: lock the account after this many consecutive failures.
+    # Brute-force protection: lock the account after max-failed-attempts failures
+    # within failure-window (ADR 0001).
     max-failed-attempts: 5
     lock-duration: 15m
+    failure-window: 15m
   # First administrator, created at startup only if no admin exists and an email is set.
   bootstrap-admin:
     email: ${BOOTSTRAP_ADMIN_EMAIL:}
