@@ -1,5 +1,6 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
+import java.util.Locale;
 import java.util.Objects;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -39,7 +40,7 @@ public class User {
     this.name = requireText(name, "Name");
     this.lastName = requireText(lastName, "Last name");
     this.email = Objects.requireNonNull(email, "Email cannot be null");
-    this.userName = requireText(userName, "Username");
+    this.userName = requireText(userName, "Username").strip().toLowerCase(Locale.ROOT);
     this.phoneNumber = Objects.requireNonNull(phoneNumber, "Phone number cannot be null");
     this.passwordHash = requireText(passwordHash, "Password hash");
     this.role = Objects.requireNonNull(role, "Role cannot be null");

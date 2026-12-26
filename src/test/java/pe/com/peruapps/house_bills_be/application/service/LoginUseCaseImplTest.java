@@ -14,6 +14,8 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.Spy;
+import pe.com.peruapps.house_bills_be.domain.service.UsernameRules;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import pe.com.peruapps.house_bills_be.application.command.LoginCommand;
@@ -25,7 +27,6 @@ import pe.com.peruapps.house_bills_be.application.result.AuthTokens;
 import pe.com.peruapps.house_bills_be.domain.exception.AccountBlockedException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
 import pe.com.peruapps.house_bills_be.domain.port.UserPort;
-import pe.com.peruapps.house_bills_be.domain.vo.Email;
 import reactor.core.publisher.Mono;
 import reactor.test.StepVerifier;
 
@@ -36,6 +37,7 @@ class LoginUseCaseImplTest {
   @Mock private PasswordHasherPort passwordHasherPort;
   @Mock private LoginAttemptPort loginAttemptPort;
   @Mock private AuthTokenPort authTokenPort;
+  @Spy private UsernameRules usernameRules = new UsernameRules();
   @InjectMocks private LoginUseCaseImpl loginUseCase;
 
   private final AuthTokens tokens =
@@ -45,14 +47,14 @@ class LoginUseCaseImplTest {
   void shouldIssueTokensAndResetAttemptsWhenCredentialsAreValid() {
     // given
     var user = UserFixtures.tenant();
-    when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.just(user));
+    when(userPort.findByUserName("ana")).thenReturn(Mono.just(user));
     when(loginAttemptPort.ensureNotLocked(user.getId())).thenReturn(Mono.empty());
     when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(true));
     when(loginAttemptPort.reset(user.getId())).thenReturn(Mono.empty());
     when(authTokenPort.issue(user)).thenReturn(Mono.just(tokens));
 
     // when
-    var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("ana", PASSWORD));
 
     // then
     StepVerifier.create(result)
@@ -62,13 +64,13 @@ class LoginUseCaseImplTest {
   }
 
   @Test
-  void shouldRejectUnknownEmailWithInvalidCredentials() {
+  void shouldRejectUnknownUsernameWithInvalidCredentials() {
     // given
-    when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.empty());
+    when(userPort.findByUserName("ana")).thenReturn(Mono.empty());
     when(passwordHasherPort.compareWithDecoy(PASSWORD)).thenReturn(Mono.empty());
 
     // when
-    var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("ana", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(InvalidCredentialsException.class).verify();
@@ -76,12 +78,12 @@ class LoginUseCaseImplTest {
   }
 
   @Test
-  void shouldRejectMalformedEmailWithInvalidCredentials() {
+  void shouldRejectBlankUsernameWithInvalidCredentials() {
     // given
     when(passwordHasherPort.compareWithDecoy(PASSWORD)).thenReturn(Mono.empty());
 
     // when
-    var result = loginUseCase.execute(new LoginCommand("not-an-email", PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("  ", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(InvalidCredentialsException.class).verify();
@@ -90,16 +92,32 @@ class LoginUseCaseImplTest {
   }
 
   @Test
+  void shouldFindTheUsernameWhateverItsCase() {
+    // given
+    var user = UserFixtures.tenant();
+    when(userPort.findByUserName("ana")).thenReturn(Mono.just(user));
+    when(loginAttemptPort.ensureNotLocked(user.getId())).thenReturn(Mono.empty());
+    when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(true));
+    when(loginAttemptPort.reset(user.getId())).thenReturn(Mono.empty());
+    when(authTokenPort.issue(user)).thenReturn(Mono.just(tokens));
+
+    // when / then
+    StepVerifier.create(loginUseCase.execute(new LoginCommand(" ANA ", PASSWORD)))
+        .expectNext(tokens)
+        .verifyComplete();
+  }
+
+  @Test
   void shouldRegisterFailureWhenPasswordIsWrong() {
     // given
     var user = UserFixtures.tenant();
-    when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.just(user));
+    when(userPort.findByUserName("ana")).thenReturn(Mono.just(user));
     when(loginAttemptPort.ensureNotLocked(user.getId())).thenReturn(Mono.empty());
     when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(false));
     when(loginAttemptPort.registerFailure(user.getId())).thenReturn(Mono.empty());
 
     // when
-    var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("ana", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(InvalidCredentialsException.class).verify();
@@ -111,13 +129,13 @@ class LoginUseCaseImplTest {
   void shouldRejectLockedAccountEvenWithValidPasswordAfterCheckingIt() {
     // given
     var user = UserFixtures.tenant();
-    when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.just(user));
+    when(userPort.findByUserName("ana")).thenReturn(Mono.just(user));
     when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(true));
     when(loginAttemptPort.ensureNotLocked(user.getId()))
         .thenReturn(Mono.error(new AccountLockedException(Instant.EPOCH)));
 
     // when
-    var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("ana", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(AccountLockedException.class).verify();
@@ -131,12 +149,12 @@ class LoginUseCaseImplTest {
     // given
     var user = UserFixtures.tenant();
     user.block();
-    when(userPort.findByEmail(new Email(EMAIL))).thenReturn(Mono.just(user));
+    when(userPort.findByUserName("ana")).thenReturn(Mono.just(user));
     when(loginAttemptPort.ensureNotLocked(user.getId())).thenReturn(Mono.empty());
     when(passwordHasherPort.matches(PASSWORD, PASSWORD_HASH)).thenReturn(Mono.just(true));
 
     // when
-    var result = loginUseCase.execute(new LoginCommand(EMAIL, PASSWORD));
+    var result = loginUseCase.execute(new LoginCommand("ana", PASSWORD));
 
     // then
     StepVerifier.create(result).expectError(AccountBlockedException.class).verify();

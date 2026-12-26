@@ -44,6 +44,7 @@ class BootstrapAdminUseCaseImplTest {
     // then
     StepVerifier.create(result).expectNext(admin).verifyComplete();
     assertEquals(Role.ADMIN, created.getValue().role());
+    assertEquals(java.util.Optional.of("ana"), created.getValue().userName());
   }
 
   @Test
