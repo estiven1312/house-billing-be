@@ -22,7 +22,8 @@ public record TenantBillMonthlyDocument(
     String observation,
     String status,
     String paymentStatus,
-    Instant paidAt) {
+    Instant paidAt,
+    String previousReadingSource) {
 
   public record Item(String id, String billMonthlyItemId, BigDecimal feeAmountCharged) {}
 }

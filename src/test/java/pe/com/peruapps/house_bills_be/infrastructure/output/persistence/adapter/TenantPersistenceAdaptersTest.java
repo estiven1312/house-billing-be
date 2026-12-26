@@ -36,7 +36,7 @@ class TenantPersistenceAdaptersTest {
   private TenantBillMonthlyDocument tenantBill(String id) {
     return new TenantBillMonthlyDocument(
         id, "bm-1", "tenant-1", BigDecimal.ZERO, BigDecimal.TEN, null, BigDecimal.ZERO,
-        BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null);
+        BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null, null);
   }
 
   @Test

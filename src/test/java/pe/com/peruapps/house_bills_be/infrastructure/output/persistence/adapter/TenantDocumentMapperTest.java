@@ -13,6 +13,7 @@ import pe.com.peruapps.house_bills_be.domain.entity.Tenant;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthlyItem;
 import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
+import pe.com.peruapps.house_bills_be.domain.enums.PreviousReadingSource;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -54,7 +55,7 @@ class TenantDocumentMapperTest {
             new Id("tbm-1"), new Id("bm-1"), new Id("tenant-1"), new BigDecimal("100.5"),
             new BigDecimal("120.25"), "file-1", new BigDecimal("40.00"), new BigDecimal("-1.10"),
             new BigDecimal("38.90"), List.of(item), "adjusted", TenantBillStatus.FULFILLED,
-            PaymentStatus.PAYED, Instant.parse("2027-01-05T10:00:00Z"));
+            PaymentStatus.PAYED, Instant.parse("2027-01-05T10:00:00Z"), PreviousReadingSource.OPENING);
 
     // when
     var restored = mapper.toDomain(mapper.toDocument(bill));
@@ -74,6 +75,7 @@ class TenantDocumentMapperTest {
         () -> assertEquals("adjusted", restored.getObservation()),
         () -> assertEquals(TenantBillStatus.FULFILLED, restored.getStatus()),
         () -> assertEquals(PaymentStatus.PAYED, restored.getPaymentStatus()),
+        () -> assertEquals(PreviousReadingSource.OPENING, restored.getPreviousReadingSource()),
         () -> assertEquals(Instant.parse("2027-01-05T10:00:00Z"), restored.getPaidAt()),
         () -> assertEquals(item.getId(), restoredItem.getId()),
         () -> assertEquals(item.getBillMonthlyItemId(), restoredItem.getBillMonthlyItemId()),
@@ -87,7 +89,7 @@ class TenantDocumentMapperTest {
     var legacy =
         new TenantBillMonthlyDocument(
             "tbm-1", "bm-1", "tenant-1", BigDecimal.ZERO, BigDecimal.ONE, null, BigDecimal.ZERO,
-            BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null);
+            BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null, null);
 
     // when
     var restored = mapper.toDomain(legacy);
@@ -95,6 +97,7 @@ class TenantDocumentMapperTest {
     // then
     assertAll(
         () -> assertEquals(false, restored.isPaid()),
-        () -> assertNull(restored.getPaidAt()));
+        () -> assertNull(restored.getPaidAt()),
+        () -> assertEquals(PreviousReadingSource.PREVIOUS_PERIOD, restored.getPreviousReadingSource()));
   }
 }

@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
+import pe.com.peruapps.house_bills_be.domain.enums.PreviousReadingSource;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -85,7 +86,8 @@ class ReconstituteTest {
             "adjusted",
             TenantBillStatus.FULFILLED,
             PaymentStatus.PAYED,
-            Instant.parse("2027-01-05T10:00:00Z"));
+            Instant.parse("2027-01-05T10:00:00Z"),
+            PreviousReadingSource.MANUAL);
 
     // then
     assertAll(
@@ -102,6 +104,7 @@ class ReconstituteTest {
         () -> assertEquals("adjusted", bill.getObservation()),
         () -> assertEquals(TenantBillStatus.FULFILLED, bill.getStatus()),
         () -> assertEquals(PaymentStatus.PAYED, bill.getPaymentStatus()),
+        () -> assertEquals(PreviousReadingSource.MANUAL, bill.getPreviousReadingSource()),
         () -> assertEquals(Instant.parse("2027-01-05T10:00:00Z"), bill.getPaidAt()));
   }
 }
