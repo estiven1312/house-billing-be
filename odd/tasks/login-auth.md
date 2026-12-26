@@ -1,6 +1,6 @@
 # Feature: login-auth
 
-Objective: login handled by this API with account security measures (decision D1). Branch: `feature/login-auth` (base `dd25ee4`). Delivery: `ask-on-risk`. Test runner: `./gradlew test` (JUnit 5, Mockito, StepVerifier).
+Objective: login handled by this API with account security measures (decision D1). Branch: `feature/login-auth` (base `7e5fddf`). Delivery: `ask-on-risk`. Test runner: `./gradlew test` (JUnit 5, Mockito, StepVerifier).
 
 ## Specs
 
@@ -25,17 +25,17 @@ Objective: login handled by this API with account security measures (decision D1
 
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
-| T1 | S4, S5, S7, S11, S12 | inline | ✅ domain: User status (block/unblock), UserPort, PasswordHasherPort, exceptions, Role rename, `Id` without netty; tokens → `AuthTokenPort`, lockout → `LoginAttemptPort` (application) | e8d670e, 4d3cec6, lockout refactor |
+| T1 | S4, S5, S7, S11, S12 | inline | ✅ domain: User status (block/unblock), UserPort, PasswordHasherPort, exceptions, Role rename, `Id` without netty; tokens → `AuthTokenPort`, lockout → `LoginAttemptPort` (application) | 15564cd, c82132b, lockout refactor |
 | T2 | S1–S7, S9 | inline | ✅ application: login, refresh session, logout, change user status, create user, bootstrap admin; `PasswordHasherPort` moved to application; stub adapters for new ports | T2 commit |
 | T3 | S1–S3, S6–S10, S12 | inline | ✅ infrastructure: Mongo adapters (users, refresh_tokens, login_attempts + indexes), BCrypt off event loop, HS256 JWT, SecurityWebFilterChain, functional routes + ProblemDetail errors, bootstrap admin runner, Email normalization | T3 commit |
 | T4 | all | delegated | ✅ independent verification: PASS WITH RESERVATIONS, no blocker; M1, M3, m5, m6 fixed with regression tests; rest recorded as follow-ups (L10) | verifier fix commit |
 
-| T5 | S2 | inline | ✅ M2: refresh checks status before using the token and re-checks after issuing (RED: compile errors → GREEN 62) | a52ecca |
-| T6 | S7, S13 | inline | ✅ m1: decoy BCrypt for unknown emails, lock checked after password, locked → generic 401 (RED compile → GREEN 63) | 0b0bb44 |
-| T7 | S14 | inline | ✅ m4: `SecurityProblemHandler` reuses `ErrorResponseMapper` (RED 3 failing → GREEN 64) | 0a7e45d |
-| T8 | S15 | inline | ✅ m7: generic "Invalid request" (RED 1 failing → GREEN 65) | 4adba26 |
+| T5 | S2 | inline | ✅ M2: refresh checks status before using the token and re-checks after issuing (RED: compile errors → GREEN 62) | a6f3981 |
+| T6 | S7, S13 | inline | ✅ m1: decoy BCrypt for unknown emails, lock checked after password, locked → generic 401 (RED compile → GREEN 63) | 210c343 |
+| T7 | S14 | inline | ✅ m4: `SecurityProblemHandler` reuses `ErrorResponseMapper` (RED 3 failing → GREEN 64) | c00dded |
+| T8 | S15 | inline | ✅ m7: generic "Invalid request" (RED 1 failing → GREEN 65) | aa305f1 |
 | T9 | — | inline | ✅ m2 → BUG-001 (S3) in `docs/backlog/bugs-open.md` | |
-| T10 | S7 (m3) | inline | ✅ m3 failure window: ADR 0001 accepted (option D); RED compile → GREEN 65 tests; pipeline checked by hand on MongoDB 7 | 36bc420 |
+| T10 | S7 (m3) | inline | ✅ m3 failure window: ADR 0001 accepted (option D); RED compile → GREEN 65 tests; pipeline checked by hand on MongoDB 7 | 305b5be |
 | T11 | S16 | — | ⏸ Login history deferred (L17); ADR 0002 draft (async events via Kafka/RabbitMQ, L18) waiting for user decision | |
 
 Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies).
@@ -53,13 +53,13 @@ Risk: item 2 (authentication, credentials, guards) and item 5 (new dependencies)
 - **L9:** T3 GREEN: 50 tests pass. RED observed first (7 compile errors). Manual layer check clean for new code; pre-existing violation: `domain/entity/BillItem` imports Spring `StringUtils` (out of scope). Email now normalized to lower case to prevent duplicate accounts.
 - **L10:** Independent verifier (T4): S1–S3, S6, S8, S9, S11, S12 PASS; S4, S5, S7 PARTIAL; S10 unverifiable without Mongo. Fixed in one correction batch (RED 4 tests → GREEN, 54 tests): M1 `block()` only from ACTIVE (a DISABLED user could be reactivated via BLOCKED→ACTIVE); M3 passwords limited to 72 UTF-8 bytes on create and login (`@MaxUtf8Bytes`); m5 secrets masked in `toString` of `AuthTokens`, `TokenResponse`, `UserDocument`, `RefreshTokenDocument`; m6 bootstrap admin fails with a clear message when phone/password are invalid.
   Follow-ups not fixed: M2 refresh token consumed before status check/issue (a failed issue forces re-login; block-then-refresh race; blocked user's access token valid ≤15 min by design); m1 timing/423 account enumeration; m2 concurrent burst can exceed lockout limit; m3 `login_attempts` has no TTL; m4 security 401/403 bodies are not ProblemDetail; m7 `IllegalArgumentException` messages returned verbatim. Mongo behaviour untested (no Testcontainers).
-- **L11 (2026-12-20, user):** "this is not reactive code ... use reractive" → `AuthTokenSecurityAdapter` rewritten as composed pipelines (645a94c).
+- **L11 (2026-12-20, user):** "this is not reactive code ... use reractive" → `AuthTokenSecurityAdapter` rewritten as composed pipelines (2f69684).
 - **L12 (2026-12-20, user):** "why not use ReactiveMongoRepository instead of mongotemplate ? and jwt should use a secret key to validate :)" → refresh tokens and login attempts now use `ReactiveMongoRepository` with `@Query` + `@Update` (atomic single-use revoke via `revokeIfActive` count, `$inc` counter with insert-on-first-failure and DuplicateKey retry). `ReactiveMongoTemplate` remains only for index creation. JWT already validated with the HMAC secret key (`SecurityConfig` jwtDecoder `withSecretKey`, issuer validator, secret ≥ 32 bytes) — no change. Tests caught a `thenReturn` bug that would have accepted a used token; fixed. 58 tests green.
-- **L13 (2026-12-25):** `ab53719` documented the flows in `docs/flows/`; `6e41799` made failed-login counting readable and documented its concurrency (m2 race kept as a known limitation).
+- **L13 (2026-12-25):** `b92f059` documented the flows in `docs/flows/`; `b0cf477` made failed-login counting readable and documented its concurrency (m2 race kept as a known limitation).
 - **L14 (2026-12-25, user):** "M2 we have to fix it before pushing. m2 is not probably, put into the backlog. m1 fix it before pushing. m3, debate and find alternatives. m4, fix it. m7 fix it. 2 update. And also, create a collection of historical login_attemps, where you can save metadata such as geografical position (lat and long coordinates), time if trhey are available)" → T5–T10 added; S2, S7 rewritten; S13–S16 added.
 - **L15 (2026-12-25):** T5–T8 done, 65 tests green, `./gradlew check` passes. Backlog created in `docs/backlog/`. Next: confirm BUG-001, decide ADR 0001, then push.
 - **L16 (2026-12-25, user):** "A" → ADR 0001 decision: option A (TTL counter + separate `login_history`). Open questions keep proposed defaults; next: user runs the adversarial review on the draft.
 - **L17 (2026-12-25, user):** "delete for now the historical data, only the part of renewing expiry on every failure. we have to analyze it :) but for now we have to decide that bounded list :)" → Adversarial review on ADR 0001: findings 1–2 accepted (option A renews expiry per failure = inactivity timeout; stale/legacy rows still count). Draft rewritten: history removed (S16 deferred, T11), option D (bounded timestamp list, one atomic pipeline update, `@Update(pipeline)` supported in spring-data-mongodb 5.0.5) vs E (fixed window). Waiting for user decision.
 - **L18 (2026-12-25, user):** "for the history, add the use of kafka or rabbit (an async) to store in another db or microservice the result of login_attemps. The main purpose of this is to evaluate in a future version with AI the ilegitimate attempts depending on a user :)" → ADR 0002 draft created (broker K/R, delivery P1/P2 outbox). Flags conflict with the 2026-12-20 "Kafka out of scope" decision.
 - **L19 (2026-12-25, user):** "continue with decision d: )" → ADR 0001 accepted (renamed `0001-login-failure-window.md`, index `docs/decisions/README.md`). T10 implemented: `failures` bounded list + one `@Update(pipeline)` update, `security.login.failure-window: 15m`, TTL index on `login_attempts.expiresAt`, legacy `failedAttempts` dropped. RED: test compile errors; GREEN: `./gradlew test` 65/0. Throwaway MongoDB 7.0.31 container: 6/6 scenario checks pass (scratch test not committed, no Testcontainers). Next: commit T10.
-- **L20 (2026-12-25):** Independent verifier on 36bc420: PASS WITH CONCERNS, no blocker. Concerns: app clock timestamps can be appended out of order across instances (lock decision still correct); `recordFailure` count may be the modified count (a no-op update costs one extra round trip, harmless); pipeline proven only by the manual MongoDB 7 run. Probe 7 added (`AuthSecurityPropertiesTest`, 69 tests green). Probes 1–6 need a real MongoDB (Testcontainers follow-up). Native review stopped at `managed_assets_outdated` (needs `gentle-ai sync`, user decision).
+- **L20 (2026-12-25):** Independent verifier on 305b5be: PASS WITH CONCERNS, no blocker. Concerns: app clock timestamps can be appended out of order across instances (lock decision still correct); `recordFailure` count may be the modified count (a no-op update costs one extra round trip, harmless); pipeline proven only by the manual MongoDB 7 run. Probe 7 added (`AuthSecurityPropertiesTest`, 69 tests green). Probes 1–6 need a real MongoDB (Testcontainers follow-up). Native review stopped at `managed_assets_outdated` (needs `gentle-ai sync`, user decision).
