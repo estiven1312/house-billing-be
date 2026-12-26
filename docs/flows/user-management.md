@@ -48,6 +48,7 @@ sequenceDiagram
 - An account created here (an admin, or a tenant without a property) gets 4 random letters.
 - Tenant registration (feature 22) will use letters of the property id instead.
 - The bootstrap admin keeps the username set in `security.bootstrap-admin.user-name`.
+- `CreateUserCommand.propertyId` takes the 4 letters from a property id instead of random ones; only the tenant registration sets it ([tenant-registration.md](tenant-registration.md)). `POST /api/v1/users` and the bootstrap admin leave it empty.
 
 **Migration of existing users.** The Flamingock change `unique-usernames` does the following:
 - it lowercases every stored username;

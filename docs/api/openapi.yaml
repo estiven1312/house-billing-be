@@ -414,11 +414,9 @@ paths:
     get:
       operationId: listPropertiesTenants
       tags: [Tenants]
-      summary: Tenants of my property
-      x-status: planned
+      summary: Tenants of my property, inactive ones included
+      x-status: implemented
       x-backlog: 22
-      parameters:
-        - $ref: '#/components/parameters/IncludeDeleted'
       responses:
         '200':
           description: Tenants
@@ -431,9 +429,11 @@ paths:
     post:
       operationId: postPropertiesTenants
       tags: [Tenants]
-      summary: Register a tenant (existing user or a new TENANT user)
-      description: Nobody is added to open periods automatically; the response lists them for the "add to the current period?" popup (feature 15).
-      x-status: planned
+      summary: Register a tenant (creates a new TENANT account)
+      description: |
+        Every registration creates a new TENANT account with a generated username and a generated password, returned once as `initialPassword`. Nobody is added to open periods automatically; the response lists them for the "add to the current period?" popup (feature 15).
+        A document that is already an active tenant of the property answers 409 and creates no account.
+      x-status: implemented
       x-backlog: 22
       requestBody:
         required: true
@@ -443,12 +443,11 @@ paths:
       responses:
         '201':
           description: Registered
+          headers:
+            Location: { schema: { type: string } }
           content:
             application/json:
-              schema:
-                allOf:
-                  - $ref: '#/components/schemas/Tenant'
-                  - $ref: '#/components/schemas/OpenPeriodsWithoutTenant'
+              schema: { $ref: '#/components/schemas/RegisteredTenant' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
@@ -461,7 +460,7 @@ paths:
       operationId: getPropertiesTenantsById
       tags: [Tenants]
       summary: One tenant of my property
-      x-status: planned
+      x-status: implemented
       x-backlog: 22
       responses:
         '200':
@@ -474,7 +473,7 @@ paths:
       operationId: updatePropertiesTenantsById
       tags: [Tenants]
       summary: Edit a tenant's document or dates
-      x-status: planned
+      x-status: implemented
       x-backlog: 22
       requestBody:
         required: true
@@ -489,6 +488,7 @@ paths:
               schema: { $ref: '#/components/schemas/Tenant' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
     delete:
       operationId: deletePropertiesTenantsById
       tags: [Tenants]
@@ -1581,22 +1581,26 @@ components:
 
     TenantRegistrationRequest:
       type: object
-      required: [identifierDocumentType, identifierDocumentNumber, moveInDate]
-      description: Exactly one of `userId` (existing user) or `newUser` (creates a TENANT user).
+      required: [name, lastName, email, phoneNumber, documentType, documentNumber, moveInDate]
+      description: There is no role, user id, username or password; the backend creates the TENANT account and generates both.
       properties:
-        userId: { type: string }
-        newUser: { $ref: '#/components/schemas/CreateUserRequest' }
-        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
-        identifierDocumentNumber: { type: string }
+        name: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        phoneNumber: { type: string }
+        documentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        documentNumber: { type: string }
         moveInDate: { type: string, format: date }
+        moveOutDate: { type: [string, 'null'], format: date }
 
     TenantUpdateRequest:
       type: object
+      required: [documentType, documentNumber, moveInDate]
       properties:
-        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
-        identifierDocumentNumber: { type: string }
+        documentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        documentNumber: { type: string }
         moveInDate: { type: string, format: date }
-        moveOutDate: { type: string, format: date }
+        moveOutDate: { type: [string, 'null'], format: date }
 
     Tenant:
       type: object
@@ -1604,13 +1608,24 @@ components:
         id: { type: string }
         propertyId: { type: string }
         userId: { type: string }
-        fullName: { type: string }
-        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
-        identifierDocumentNumber: { type: string }
+        userName: { type: string }
+        name: { type: string }
+        lastName: { type: string }
+        email: { type: string, description: The email of the tenant's account }
+        phoneNumber: { type: string }
+        documentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        documentNumber: { type: string }
         moveInDate: { type: string, format: date }
         moveOutDate: { type: [string, 'null'], format: date }
         active: { type: boolean }
-        deleted: { type: boolean }
+
+    RegisteredTenant:
+      allOf:
+        - $ref: '#/components/schemas/Tenant'
+        - $ref: '#/components/schemas/OpenPeriodsWithoutTenant'
+        - type: object
+          properties:
+            initialPassword: { type: string, description: 'Shown only in this response, once; it cannot be retrieved again' }
 
     OpenPeriodRef:
       type: object
@@ -1624,7 +1639,7 @@ components:
       properties:
         openPeriodsWithoutTenant:
           type: array
-          description: Open periods the tenant is eligible for but not in; drives the "add to the current period?" popup
+          description: Every open (not COMPLETED) period of the property's bills; nobody is added automatically; drives the "add to the current period?" popup
           items: { $ref: '#/components/schemas/OpenPeriodRef' }
 
     OpenPeriodsWithTenant:

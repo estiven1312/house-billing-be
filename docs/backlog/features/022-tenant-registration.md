@@ -10,10 +10,11 @@
 - AC5: Given the same document type and number is already an active tenant of this property, when I register it again, then it is rejected with 409 and no account is created; missing required data is rejected with 400 (user decision 2026-12-26: a double submit must not create a second account for one person).
 - AC8: Given the new account is created but the tenant cannot be saved, when registration fails, then the new account is deleted: everything is validated before the account is created, and the account is removed if saving the tenant still fails.
 - AC6: Given a property I do not administer, when I register, list or edit its tenants, then it is rejected (404).
+- AC9: Given a tenant of my property, when I list or read it, then it carries the email of its account (frontend gap, user decision 2026-12-26: "Add all as described").
 
 ## Technical notes
 - `GET/POST /api/v1/properties/{propertyId}/tenants`, `GET/PUT …/tenants/{tenantId}`; reuse `CreateUserUseCase` for a new user and `Tenant.createTenant`; `TenantPort` adapter exists.
-- The request has no `role`, no `userId` and no username: every registration creates a new account with role TENANT and a generated username (user decisions of 2026-12-26). How the new tenant gets their password is still open (feature 6 regeneration is the proposal). No MongoDB transactions are configured, hence the compensating delete of AC8.
+- The request has no `role`, no `userId` and no username: every registration creates a new account with role TENANT and a generated username (user decisions of 2026-12-26). **Decided (user, 2026-12-26: "Generate, show once (Recommended)"):** the backend generates a random password and returns it once in the registration response; the admin copies it to the tenant; feature 6 may send it later. No MongoDB transactions are configured, hence the compensating delete of AC8.
 - Related: only a platform admin creates admins (ADR 0007 draft); a property admin never uses `POST /api/v1/users` for tenants.
 - Deactivation and removal stay in feature 10.
 - **Decided (user, 2026-12-26: "isa true", confirming the rule after postponing it with "later this :) but document in backlog"):** a person who rents in several properties gets one account, username and login per property; accounts are not linked or merged.

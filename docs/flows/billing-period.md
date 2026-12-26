@@ -1,6 +1,6 @@
 # Monthly billing period flow
 
-Status: working: use case, scheduler and MongoDB adapters. Tenants cannot be created through the API yet, so a period gets tenant rows only for tenants already stored.
+Status: working: use case, scheduler and MongoDB adapters. Tenants are registered through the API ([tenant-registration.md](tenant-registration.md)); a period gets a row for every active tenant stored when it opens.
 
 Every month a new billing period (`BillMonthly`) is opened for each bill, with one `TenantBillMonthly` per active tenant of the bill's property. The rule "which month and when" lives in `StartNewBillingPeriodUseCase`; the entity receives the period as a parameter and never reads the clock.
 
@@ -56,7 +56,7 @@ A single bill can also be opened with `execute(new StartNewBillingPeriodCommand(
 ## Known limitations
 
 - **Partial creation is never repaired.** The `BillMonthly` is saved first and the tenant rows after it, without a transaction. If a tenant save fails (or the process stops) in between, the period exists with missing `TenantBillMonthly` rows; the next run finds the period, returns it as already open, and never creates them.
-- A tenant added to the property after the period was opened gets no `TenantBillMonthly` for that month.
+- A tenant registered after the period was opened gets no `TenantBillMonthly` for that month; nobody is added automatically. The registration response lists the open periods as `openPeriodsWithoutTenant`, so the admin can add the tenant (backlog feature 15).
 - If a month was skipped, the previous reading is not found and tenants restart at 0.
 - The scheduler runs on every instance; several instances need a distributed lock (backlog feature 4 `billing-run-partitions`, ADR 0005 draft).
 
