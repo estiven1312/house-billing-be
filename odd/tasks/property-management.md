@@ -24,7 +24,7 @@ Assumptions:
 |----|-------|-------|--------|--------|
 | T1 | S3, S4, S5 | inline | ✅ | 8f56222 |
 | T2 | S1-S6 | inline | ✅ | 82abe72 |
-| T3 | S1-S7 | inline | ✅ | (this commit) |
+| T3 | S1-S7 | inline | ✅ | 7100d4b |
 
 - T1: domain rules for `Property` (update, deactivate, delete, InvalidPropertyException) and persistence (`deletedAt`, `deletedBy`, the search with `includeDeleted`), plus the monthly run skipping inactive or deleted properties.
 - T2: use cases for create, list, get, update, deactivate and delete.
@@ -36,3 +36,4 @@ Risk: item 2 (ownership guard) and item 1 (persisted format, new optional fields
 
 - **L1 (2026-12-26):** "start with all features, follow fitflwo, you have access and permission for everything". Created `develop` from `main` (Gitflow integration branch). Feature 21 comes first: it unblocks the frontend's properties screen.
 - **L2 (2026-12-26):** T1-T3 done, `./gradlew check` green. Found and fixed: `CreatePropertyUseCaseImpl` and `SearchPropertyUseCaseImpl` had no `@Service`, so they were never beans. `CreatePropertyCommand` lost its unused `adminId` and `photoId`. Next: independent verifier (Risk items 1 and 2).
+- **L3 (2026-12-26):** Independent verifier: S1-S7 and AC1-AC6 PASS, no blockers, 236 tests. Its probes became regression tests: `DeletedPropertyRegressionTest` and `PropertySecurityRegressionTest` (a tenant gets 403 on every property route). Not verified live: `deletedAt: null` matching a missing field in a real MongoDB (no Mongo here). The `active=true` default predates this feature.
