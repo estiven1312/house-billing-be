@@ -25,14 +25,29 @@ public interface ReactiveLoginAttemptRepository
   @Query("{ '_id': ?0 }")
   @Update(
       pipeline = {
-        "{ '$set': { 'failures': { '$slice': [ { '$concatArrays': [ { '$filter': {"
-            + " 'input': { '$ifNull': [ '$failures', [] ] }, 'cond': { '$gt': [ '$$this', ?2 ] }"
-            + " } }, [ ?1 ] ] }, { '$multiply': [ ?3, -1 ] } ] } } }",
-        "{ '$set': { 'lockedUntil': { '$cond': [ { '$gte': [ { '$size': '$failures' }, ?3 ] },"
-            + " ?4, '$lockedUntil' ] } } }",
-        "{ '$set': { 'failures': { '$cond': [ { '$gte': [ { '$size': '$failures' }, ?3 ] }, [],"
-            + " '$failures' ] }, 'expiresAt': { '$max': [ ?5, { '$ifNull': [ '$lockedUntil', ?5 ]"
-            + " } ] } } }",
+        """
+        { '$set': { 'failures': { '$slice': [
+            { '$concatArrays': [
+                { '$filter': {
+                    'input': { '$ifNull': [ '$failures', [] ] },
+                    'cond': { '$gt': [ '$$this', ?2 ] } } },
+                [ ?1 ] ] },
+            { '$multiply': [ ?3, -1 ] } ] } } }
+        """,
+        """
+        { '$set': { 'lockedUntil': { '$cond': [
+            { '$gte': [ { '$size': '$failures' }, ?3 ] },
+            ?4,
+            '$lockedUntil' ] } } }
+        """,
+        """
+        { '$set': {
+            'failures': { '$cond': [
+                { '$gte': [ { '$size': '$failures' }, ?3 ] },
+                [],
+                '$failures' ] },
+            'expiresAt': { '$max': [ ?5, { '$ifNull': [ '$lockedUntil', ?5 ] } ] } } }
+        """,
         "{ '$unset': 'failedAttempts' }"
       })
   Mono<Long> recordFailure(
