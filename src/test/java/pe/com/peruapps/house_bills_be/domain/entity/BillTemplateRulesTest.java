@@ -26,6 +26,24 @@ class BillTemplateRulesTest {
   }
 
   @Test
+  void aBillCannotHoldTwoItemsWithTheSameId() {
+    // given
+    var energy = item(FeeMode.FIXED, "0.85");
+    var bill = Bill.create(new Id("property-1"), "Light", "Monthly light", ELECTRICITY, List.of(energy));
+
+    // when
+    var error =
+        assertThrows(
+            InvalidBillException.class,
+            () -> bill.update("Light", "Monthly light", ELECTRICITY, List.of(energy, energy)));
+
+    // then
+    assertAll(
+        () -> assertEquals("Each item of a bill must have a different id", error.getMessage()),
+        () -> assertEquals(1, bill.getStructureOfItems().size()));
+  }
+
+  @Test
   void aFixedFeeMustBeGreaterThanZero() {
     assertAll(
         () -> assertEquals("A FIXED fee amount must be greater than 0", rejection(FeeMode.FIXED, "0")),

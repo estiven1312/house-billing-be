@@ -64,6 +64,8 @@ public class Bill {
     if (type == null) throw new InvalidBillException("The bill type is required");
     if (items == null || items.isEmpty())
       throw new InvalidBillException("A bill needs at least one item");
+    if (items.stream().map(BillItem::getId).distinct().count() < items.size())
+      throw new InvalidBillException("Each item of a bill must have a different id");
     this.name = name;
     this.description = description;
     this.type = type;

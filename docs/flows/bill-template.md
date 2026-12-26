@@ -69,7 +69,7 @@ sequenceDiagram
 - **Pending items block the split:** `CalculatorTeenantBillService` rejects a period whose VARIABLE items are still at 0 with `PendingVariableItemsException`, naming them, before anything is calculated. The split endpoint is feature 23.
 - **Required:** name, description, type label, type description, type unit, and at least one item with a label, a charge type and a fee mode.
 - **Edits:** periods opened afterwards always use the new content. A COMPLETED period never changes. With `applyToOpenPeriods`, the bill's periods that are not COMPLETED take the new items; a VARIABLE amount already completed in such a period is kept while the item stays VARIABLE; each tenant's fee items are rebuilt (not charged until the split).
-- **Item ids:** send an existing item with its `id` to keep it. An item without an id, or with an id that is not in this template, gets a new id.
+- **Item ids:** send an existing item with its `id` to keep it. An item without an id, or with an id that is not in this template, gets a new id. The same id twice answers 400 `Each item of a bill must have a different id`.
 - **Ownership:** a missing property and another admin's property both answer 404 `Property not found`; a template of another property answers 404 `Bill not found`.
 - **Charge types:** `GENERAL`, `PER_CONSUME`, `PROPORTIONAL`, `PER_TENANT`. Stored items written with the old spelling `PER_TEENANT` read back as `PER_TENANT`.
 

@@ -151,7 +151,6 @@ public class TenantBillMonthly {
     return this.lastMonthMeasure == null ? BigDecimal.ZERO : this.lastMonthMeasure;
   }
 
-  /** Saves the tenant's current reading; it must be non-negative and not below the previous one. */
   /** One fee item per item of the period, not charged yet; the split fills the amounts. */
   public void replaceFeeItems(List<BillMonthlyItem> periodItems) {
     Objects.requireNonNull(periodItems, "periodItems must not be null");
@@ -162,6 +161,7 @@ public class TenantBillMonthly {
                 .toList());
   }
 
+  /** Saves the tenant's current reading; it must be non-negative and not below the previous one. */
   public void registerCurrentMonthMeasure(BigDecimal currentMonthMeasure) {
     if (currentMonthMeasure == null) {
       throw new InvalidReadingException("The reading is required");
