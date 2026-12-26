@@ -11,6 +11,8 @@ How the main request flows of `house_bills_be` work, end to end. Keep these docu
 | Tenant marks a month paid (optional proof), payment proof download | [tenant-payment.md](tenant-payment.md) | working (endpoints + MongoDB GridFS) |
 | Bill upload and data extraction | — | planned: `odd/tasks/bill-extraction.md`, ADR 0003 (draft) |
 
+The HTTP contract for the frontend, implemented and planned endpoints, is `docs/api/openapi.yaml` (OpenAPI 3.1; each operation has `x-status` and `x-backlog`). Update it with every endpoint change.
+
 Every output port has a reactive MongoDB adapter (`infrastructure/output/persistence`); indexes are Flamingock changes in `persistence/migration` (ADR 0004).
 
 ## Layers in every flow
