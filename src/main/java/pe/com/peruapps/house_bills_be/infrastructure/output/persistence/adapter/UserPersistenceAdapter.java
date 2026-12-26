@@ -57,4 +57,9 @@ public class UserPersistenceAdapter implements UserPort {
   public Mono<Boolean> existsByRole(Role role) {
     return userRepository.existsByRole(role.name());
   }
+
+  @Override
+  public Mono<Void> deleteById(Id id) {
+    return userRepository.deleteById(id.value());
+  }
 }

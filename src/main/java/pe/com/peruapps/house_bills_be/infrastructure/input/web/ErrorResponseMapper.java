@@ -26,6 +26,9 @@ import pe.com.peruapps.house_bills_be.domain.exception.InvalidPropertyException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
 import pe.com.peruapps.house_bills_be.domain.exception.PaymentProofNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.PropertyNotFoundException;
+import pe.com.peruapps.house_bills_be.domain.exception.TenantAlreadyRegisteredException;
+import pe.com.peruapps.house_bills_be.domain.exception.TenantNotFoundException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidTenantException;
 import pe.com.peruapps.house_bills_be.domain.exception.TenantBillNotFoundException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserAlreadyExistsException;
 import pe.com.peruapps.house_bills_be.domain.exception.UserNotFoundException;
@@ -56,12 +59,13 @@ public class ErrorResponseMapper {
               TenantBillNotFoundException _,
               PaymentProofNotFoundException _,
               PropertyNotFoundException _,
+              TenantNotFoundException _,
               BillNotFoundException _ ->
               problem(HttpStatus.NOT_FOUND, error.getMessage());
-          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _, InvalidPropertyException _ ->
+          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _, InvalidPropertyException _, InvalidTenantException _ ->
               problem(HttpStatus.BAD_REQUEST, error.getMessage());
           case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
-          case UserAlreadyExistsException _, BillingPeriodClosedException _ ->
+          case UserAlreadyExistsException _, BillingPeriodClosedException _, TenantAlreadyRegisteredException _ ->
               problem(HttpStatus.CONFLICT, error.getMessage());
           case ResponseStatusException status -> problem(status.getStatusCode(), status.getReason());
           case IllegalArgumentException invalid -> {

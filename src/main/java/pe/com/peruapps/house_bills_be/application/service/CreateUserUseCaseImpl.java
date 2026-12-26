@@ -1,6 +1,5 @@
 package pe.com.peruapps.house_bills_be.application.service;
 
-import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import pe.com.peruapps.house_bills_be.application.command.CreateUserCommand;
@@ -64,7 +63,7 @@ public class CreateUserUseCaseImpl implements CreateUserUseCase {
     return Mono.defer(
             () ->
                 usernameAssigner
-                    .assign(command.name(), command.lastName(), Optional.empty())
+                    .assign(command.name(), command.lastName(), command.propertyId())
                     .flatMap(userName -> save(command, email, passwordHash, userName)))
         .retryWhen(
             Retry.max(GENERATION_RETRIES)

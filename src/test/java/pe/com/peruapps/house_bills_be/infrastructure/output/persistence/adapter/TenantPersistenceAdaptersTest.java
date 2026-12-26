@@ -12,6 +12,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DuplicateKeyException;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
+import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
+import pe.com.peruapps.house_bills_be.domain.exception.TenantAlreadyRegisteredException;
 import pe.com.peruapps.house_bills_be.domain.exception.TenantBillAlreadyExistsException;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.TenantBillMonthlyDocument;
@@ -48,6 +50,45 @@ class TenantPersistenceAdaptersTest {
     // when / then
     StepVerifier.create(adapter.findByPropertyId(new Id("property-1")))
         .expectNextMatches(tenant -> tenant.getId().equals(new Id("tenant-1")))
+        .verifyComplete();
+  }
+
+  @Test
+  void saveStoresTheTenantAndReturnsIt() {
+    // given
+    var adapter = new TenantPersistenceAdapter(tenantRepository, new TenantDocumentMapper());
+    when(tenantRepository.save(any(TenantDocument.class))).thenAnswer(call -> Mono.just(call.getArgument(0)));
+    var tenant = new TenantDocumentMapper().toDomain(tenant("tenant-1"));
+
+    // when / then
+    StepVerifier.create(adapter.save(tenant))
+        .expectNextMatches(saved -> saved.getId().equals(new Id("tenant-1")))
+        .verifyComplete();
+  }
+
+  @Test
+  void aDuplicateKeyOnSaveBecomesTenantAlreadyRegistered() {
+    // given
+    var adapter = new TenantPersistenceAdapter(tenantRepository, new TenantDocumentMapper());
+    when(tenantRepository.save(any(TenantDocument.class))).thenReturn(Mono.error(new DuplicateKeyException("dup")));
+    var tenant = new TenantDocumentMapper().toDomain(tenant("tenant-1"));
+
+    // when / then
+    StepVerifier.create(adapter.save(tenant)).verifyError(TenantAlreadyRegisteredException.class);
+  }
+
+  @Test
+  void findActiveByPropertyIdAndDocumentOnlyAsksForActiveTenantsOfThatDocument() {
+    // given
+    var adapter = new TenantPersistenceAdapter(tenantRepository, new TenantDocumentMapper());
+    when(tenantRepository.findByPropertyIdAndActiveAndIdentifierDocumentTypeAndIdentifierDocumentNumber(
+            "property-1", true, "NATIONAL_ID", "12345678"))
+        .thenReturn(Flux.just(tenant("tenant-1")));
+
+    // when / then
+    StepVerifier.create(adapter.findActiveByPropertyIdAndDocument(
+            new Id("property-1"), TypeIdentifierDocument.NATIONAL_ID, "12345678"))
+        .expectNextCount(1)
         .verifyComplete();
   }
 

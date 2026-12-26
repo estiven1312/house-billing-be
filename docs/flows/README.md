@@ -7,10 +7,11 @@ How the main request flows of `house_bills_be` work, end to end. Keep these docu
 | Login, session refresh, logout, request authentication, lockout | [authentication.md](authentication.md) | working (endpoints + MongoDB) |
 | Create user, block / unblock user, bootstrap admin | [user-management.md](user-management.md) | working (endpoints + MongoDB) |
 | Property search | [property-search.md](property-search.md) | working (`GET /api/v1/properties`) |
-| Monthly billing period creation | [billing-period.md](billing-period.md) | working (scheduler + MongoDB); tenants cannot be created through the API yet |
+| Monthly billing period creation | [billing-period.md](billing-period.md) | working (scheduler + MongoDB) |
 | Tenant marks a month paid (optional proof), payment proof download | [tenant-payment.md](tenant-payment.md) | working (endpoints + MongoDB GridFS) |
 | Tenant sends the meter reading of an open period; the next period follows it (BUG-002) | [tenant-reading.md](tenant-reading.md) | working (endpoint + MongoDB) |
 | Admin creates, lists, reads and edits bill templates; edits optionally applied to open periods | [bill-template.md](bill-template.md) | working (endpoints + MongoDB) |
+| Admin registers, lists, reads and edits the tenants of a property; each registration creates a TENANT account with a one-time password | [tenant-registration.md](tenant-registration.md) | working (endpoints + MongoDB) |
 | Admin creates, lists, reads, edits, deactivates and soft-deletes properties | [property-management.md](property-management.md) | working (endpoints + MongoDB) |
 | Bill upload and data extraction | — | planned: `odd/tasks/bill-extraction.md`, ADR 0003 (draft) |
 
@@ -32,12 +33,12 @@ Errors raised anywhere in a handler are turned into RFC 9457 `application/proble
 
 | Error | Status |
 |-------|--------|
-| `InvalidPaymentProofException`, `DataBufferLimitException` (multipart too large) | 400 |
+| `InvalidPaymentProofException`, `InvalidTenantException`, `DataBufferLimitException` (multipart too large) | 400 |
 | `RequestValidationException` (body constraints), `IllegalArgumentException` (generic detail `Invalid request`; the message is only logged at debug), malformed JSON | 400 |
 | `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException`, `AccountLockedException` (same body as invalid credentials) | 401 |
 | `AccountBlockedException`, `ForbiddenOperationException`, `AccessDeniedException` | 403 |
-| `UserNotFoundException`, `TenantBillNotFoundException`, `PaymentProofNotFoundException` | 404 |
-| `UserAlreadyExistsException` | 409 |
+| `UserNotFoundException`, `TenantNotFoundException`, `TenantBillNotFoundException`, `PaymentProofNotFoundException` | 404 |
+| `UserAlreadyExistsException`, `TenantAlreadyRegisteredException` | 409 |
 | `UnsupportedOperationException` | 501 |
 | anything else | 500 (logged) |
 

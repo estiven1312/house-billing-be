@@ -38,7 +38,8 @@ public class UserHandler {
                     Optional.empty(),
                     body.phoneNumber(),
                     body.password(),
-                    body.role()))
+                    body.role(),
+                    Optional.empty()))
         .flatMap(createUserUseCase::execute)
         .flatMap(
             user ->

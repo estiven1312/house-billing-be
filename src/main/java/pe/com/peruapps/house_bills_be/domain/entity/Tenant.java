@@ -3,6 +3,7 @@ package pe.com.peruapps.house_bills_be.domain.entity;
 import lombok.Getter;
 import lombok.Setter;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidTenantException;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
 import java.time.LocalDate;
@@ -50,6 +51,7 @@ public class Tenant {
       LocalDate moveOutDate,
       String identifierDocumentNumber,
       TypeIdentifierDocument typeIdentifierDocument) {
+    requireValid(typeIdentifierDocument, identifierDocumentNumber, moveInDate, moveOutDate);
     return new Tenant(
         Id.generate(),
         propertyId,
@@ -57,8 +59,44 @@ public class Tenant {
         isActive,
         moveInDate,
         moveOutDate,
-        identifierDocumentNumber,
+        identifierDocumentNumber.strip(),
         typeIdentifierDocument);
+  }
+
+  /**
+   * Changes the document and the dates. Everything is validated first, so an invalid edit changes
+   * nothing.
+   */
+  public void update(
+      TypeIdentifierDocument documentType,
+      String documentNumber,
+      LocalDate moveInDate,
+      LocalDate moveOutDate) {
+    requireValid(documentType, documentNumber, moveInDate, moveOutDate);
+    this.identifierDocumentType = documentType;
+    this.identifierDocumentNumber = documentNumber.strip();
+    this.moveInDate = moveInDate;
+    this.moveOutDate = moveOutDate;
+  }
+
+  /** The rules of a tenant's document and dates, also used to validate before creating an account. */
+  public static void requireValid(
+      TypeIdentifierDocument documentType,
+      String documentNumber,
+      LocalDate moveInDate,
+      LocalDate moveOutDate) {
+    if (documentType == null) {
+      throw new InvalidTenantException("The tenant document type is required");
+    }
+    if (documentNumber == null || documentNumber.isBlank()) {
+      throw new InvalidTenantException("The tenant document number is required");
+    }
+    if (moveInDate == null) {
+      throw new InvalidTenantException("The move-in date is required");
+    }
+    if (moveOutDate != null && moveOutDate.isBefore(moveInDate)) {
+      throw new InvalidTenantException("The move-out date cannot be before the move-in date");
+    }
   }
 
   public static Tenant reconstitute(
