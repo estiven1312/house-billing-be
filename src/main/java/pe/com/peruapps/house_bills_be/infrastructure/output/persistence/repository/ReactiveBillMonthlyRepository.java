@@ -11,6 +11,8 @@ public interface ReactiveBillMonthlyRepository
 
   Mono<BillMonthlyDocument> findByBillIdAndBillingPeriod(String billId, String billingPeriod);
 
+  Flux<BillMonthlyDocument> findByBillIdOrderByBillingPeriodAsc(String billId);
+
   /** Billing periods from {@code from} to {@code to}, both inclusive ("yyyy-MM"). */
   @Query("{ 'billingPeriod': { '$gte': ?0, '$lte': ?1 } }")
   Flux<BillMonthlyDocument> findByBillingPeriodRange(String from, String to);

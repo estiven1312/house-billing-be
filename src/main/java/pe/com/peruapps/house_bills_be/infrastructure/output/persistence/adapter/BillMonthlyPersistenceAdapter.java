@@ -46,6 +46,11 @@ public class BillMonthlyPersistenceAdapter implements BillMonthlyPort {
   }
 
   @Override
+  public Flux<BillMonthly> findByBillId(Id billId) {
+    return repository.findByBillIdOrderByBillingPeriodAsc(billId.value()).map(mapper::toDomain);
+  }
+
+  @Override
   public Mono<Void> deleteById(Id id) {
     return repository.deleteById(id.value());
   }
