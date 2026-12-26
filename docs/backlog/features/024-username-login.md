@@ -18,7 +18,7 @@
 - `LoginRequest` changes from `email` to `username`. This breaks the login contract: the OpenAPI spec and `docs/flows/authentication.md` change, and the frontend must update.
 - Risk items 1 (stored data and its indexes), 2 (authentication) and 3 (a contract others consume): an independent verifier runs at the end.
 
-**Open decision (postponed by the user, 2026-12-26: "later this :) but document in backlog"):** with a new account per registration, a person who rents in several properties gets one username and one login per property. Accept that, or link or merge their accounts? Decide before feature 24 is built.
+**Decided (user, 2026-12-26: "isa true", confirming the rule after postponing it with "later this :) but document in backlog"):** a person who rents in several properties gets one account, username and login per property; accounts are not linked or merged.
 
 ## Out of scope
 The tenant's password and how it reaches them (feature 22 or 6); changing a username.
