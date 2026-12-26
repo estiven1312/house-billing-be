@@ -60,4 +60,24 @@ public class Tenant {
         identifierDocumentNumber,
         typeIdentifierDocument);
   }
+
+  public static Tenant reconstitute(
+      Id id,
+      Id propertyId,
+      Id userId,
+      Boolean isActive,
+      LocalDate moveInDate,
+      LocalDate moveOutDate,
+      String identifierDocumentNumber,
+      TypeIdentifierDocument typeIdentifierDocument) {
+    return new Tenant(
+        id,
+        propertyId,
+        userId,
+        isActive,
+        moveInDate,
+        moveOutDate,
+        identifierDocumentNumber,
+        typeIdentifierDocument);
+  }
 }

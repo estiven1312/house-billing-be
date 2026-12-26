@@ -22,6 +22,17 @@ public class Property {
     return new Property(Id.generate(), name, address, description, adminId, photoId, Boolean.TRUE);
   }
 
+  public static Property reconstitute(
+      Id id,
+      String name,
+      String address,
+      String description,
+      Id adminId,
+      String photoId,
+      Boolean isActive) {
+    return new Property(id, name, address, description, adminId, photoId, isActive);
+  }
+
   private Property(
       Id id, String name, String address, String description, Id adminId, String photoId, Boolean isActive) {
     this.id = Objects.requireNonNull(id, "id must not be null");

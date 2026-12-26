@@ -36,7 +36,8 @@ public class TenantBillMonthly {
       BigDecimal deficitsOrSurpluses,
       BigDecimal finalTotalFee,
       TenantBillStatus status,
-      List<TenantBillMonthlyItem> feeItems) {
+      List<TenantBillMonthlyItem> feeItems,
+      String observation) {
     this.id = Objects.requireNonNull(id, "id must not be null");
     this.billMonthlyId = Objects.requireNonNull(billMonthlyId, "billMonthlyId must not be null");
     this.tenantId = Objects.requireNonNull(tenantId, "tenantId must not be null");
@@ -48,6 +49,7 @@ public class TenantBillMonthly {
     this.finalTotalFee = finalTotalFee;
     this.status = Objects.requireNonNull(status, "tenantBillStatus must not be null");
     this.feeItems = feeItems;
+    this.observation = observation;
   }
 
   public static TenantBillMonthly create(
@@ -73,7 +75,36 @@ public class TenantBillMonthly {
         TenantBillStatus.IN_PROGRESS,
         feeItems.stream()
             .map(item -> TenantBillMonthlyItem.create(item.getBillItemId(), BigDecimal.ZERO))
-            .toList());
+            .toList(),
+        null);
+  }
+
+  public static TenantBillMonthly reconstitute(
+      Id id,
+      Id billMonthlyId,
+      Id tenantId,
+      BigDecimal lastMonthMeasure,
+      BigDecimal currentMonthMeasure,
+      String paymentBillFileId,
+      BigDecimal calculatedFee,
+      BigDecimal deficitsOrSurpluses,
+      BigDecimal finalTotalFee,
+      List<TenantBillMonthlyItem> feeItems,
+      String observation,
+      TenantBillStatus status) {
+    return new TenantBillMonthly(
+        id,
+        billMonthlyId,
+        tenantId,
+        lastMonthMeasure,
+        currentMonthMeasure,
+        paymentBillFileId,
+        calculatedFee,
+        deficitsOrSurpluses,
+        finalTotalFee,
+        status,
+        feeItems,
+        observation);
   }
 
   public BigDecimal getLastMonthMeasure() {
