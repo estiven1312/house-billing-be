@@ -8,6 +8,7 @@
 - AC3: Given I have no past periods, when I open my history, then I get an empty list.
 - AC4: Given other tenants' data, when I open my history, then none of it is included.
 - AC5: Given more than 12 periods, when I open my history, then it is paginated.
+- AC6: Given my history, when I read an entry, then it carries the unit of the reading (e.g. `kWh`, `m3`). (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - `GET /api/v1/me/bills/history?page=&size=` and `GET /api/v1/me/bills/history/{yearMonth}` (TENANT); JSON counterpart of feature 2's CSV, same query use case and ownership.

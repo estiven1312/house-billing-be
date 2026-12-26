@@ -8,6 +8,7 @@
 - AC3: Given a flag is off, when an endpoint of that feature is called, then it is rejected (404) and the feature is not run.
 - AC4: Given a flag with no value for a property, when it is read, then its global default applies (all off by default).
 - AC5: Given a user who is not a platform admin, when they change a flag, then it is rejected (403).
+- AC6: Given a platform admin, when they read a property's flags, then they see whether `EMAIL_SENDING` and `WHATSAPP_SENDING` are on, so the frontend can offer sending a new password (feature 6) instead of only copying it. (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - ADR 0006 proposal F2: `FeatureFlagPort` in the application layer, MongoDB collection `feature_flags` (flag, propertyId or global, enabled, updatedBy, updatedAt), short in-memory cache.

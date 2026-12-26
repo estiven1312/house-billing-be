@@ -14,6 +14,7 @@
 - AC5: Given every tenant has a reading and the invoice data is in, when the split runs, then every amount is calculated from those readings and the period becomes COMPLETED.
 - AC6: Given a COMPLETED period, when the tenant or the admin changes a reading or photo, then it is rejected (409).
 - AC7: Given a reading of another tenant or of a property I do not administer, when I read or change it, then it is rejected (404).
+- AC8: Given a reading with a meter photo, when the tenant who owns the reading or the admin of its property downloads the photo, then the file is returned; anyone else is rejected (404). (frontend gap, user decision 2026-12-26: "Add all as described")
 
 ## Technical notes
 - Verification is per reading, i.e. per `TenantBillMonthly` (one tenant, one bill, one period): add `readingVerifiedBy`, `readingVerifiedAt`. Decided 2026-12-26: an admin change keeps the reading verified; a tenant edit after verification → 409. The split requires every reading verified (AC4).

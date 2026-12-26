@@ -24,6 +24,7 @@
 | 20 | `feature-flags` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | Let the platform admin turn features on or off per property (OCR, AI extraction, downloads, email, WhatsApp) and expose the active ones to the frontend through GET /me/capabilities. | [brief](features/020-feature-flags.md) |
 | 22 | `tenant-registration` | P1 | No | 3 | Backend | ⬜ Pending | ⬜ Pending | Let the property admin register tenants on a property (an existing user or a new tenant user), then list and edit them. | [brief](features/022-tenant-registration.md) |
 | 23 | `billing-period-admin-api` | P1 | No | 5 | Backend | ⬜ Pending | ⬜ Pending | Give the property admin the billing period screens: list of periods, period detail with readings, verification, fees and payments, a dashboard summary, and running the split. | [brief](features/023-billing-period-admin-api.md) |
+| 25 | `tenant-alerts` | P1 | Yes | 5 | Backend | ⬜ Pending | ⬜ Pending | Admins schedule reminders for missing readings or unpaid bills, sent by email or a WhatsApp link behind per-property flags, only to tenants who still need them. | [brief](features/025-tenant-alerts.md) |
 
 ## Column legend
 
@@ -48,6 +49,10 @@
 
 `tenant-registration` creates a new account on every registration, with the username `username-login` generates; it needs emails that are no longer unique.
 
+**Feature 25 → Feature 20** (still pending)
+
+`tenant-alerts` turns each channel on with the per-property flags of `feature-flags`.
+
 ### Recommended implementation order
 
 Priority tier first (P1 before P2 before P3), then hard dependencies, then feature number. Not a schedule — a reasoning aid for `features-next` and for whoever is picking up the next feature by hand. Re-derive this whenever priorities, dependencies, or the feature set change; don't let it silently drift. A plain bullet list — list position (not a printed number) is what encodes order, so inserting an entry never touches any other line.
@@ -71,4 +76,5 @@ Priority tier first (P1 before P2 before P3), then hard dependencies, then featu
 - `feature-flags` (#20) — P1; needs #5 (platform admin role); unblocks #3 AC4f, #6 sending, #9 and #19.
 - `tenant-registration` (#22) — P1; unblocked (#21 and #24 implemented); needed by #12, #15 and the tenant pages.
 - `billing-period-admin-api` (#23) — P1; after #16 (verification) and #7; runs the split.
+- `tenant-alerts` (#25) — P1; after #20 (feature flags) and ADR 0008 accepted; reuses feature 6 senders.
 - `meter-reading-recognition` (#19) — P2; after #16 (meter photo), #17 (file storage) and the feature flags of ADR 0006.
