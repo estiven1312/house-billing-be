@@ -7,4 +7,6 @@ import reactor.core.publisher.Flux;
 public interface ReactiveTenantRepository extends ReactiveMongoRepository<TenantDocument, String> {
 
   Flux<TenantDocument> findByPropertyId(String propertyId);
+
+  Flux<TenantDocument> findByUserId(String userId);
 }

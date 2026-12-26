@@ -5,6 +5,7 @@ import java.util.Objects;
 import org.springframework.stereotype.Component;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthlyItem;
+import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.TenantBillMonthlyDocument;
@@ -26,7 +27,9 @@ public class TenantBillMonthlyDocumentMapper {
         bill.getFinalTotalFee(),
         items.stream().map(this::toDocument).toList(),
         bill.getObservation(),
-        bill.getStatus().name());
+        bill.getStatus().name(),
+        bill.getPaymentStatus().name(),
+        bill.getPaidAt());
   }
 
   public TenantBillMonthly toDomain(TenantBillMonthlyDocument document) {
@@ -44,7 +47,9 @@ public class TenantBillMonthlyDocumentMapper {
         document.finalTotalFee(),
         items.stream().map(this::toDomain).toList(),
         document.observation(),
-        TenantBillStatus.valueOf(document.status()));
+        TenantBillStatus.valueOf(document.status()),
+        document.paymentStatus() == null ? null : PaymentStatus.valueOf(document.paymentStatus()),
+        document.paidAt());
   }
 
   private TenantBillMonthlyDocument.Item toDocument(TenantBillMonthlyItem item) {

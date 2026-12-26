@@ -1,0 +1,1893 @@
+openapi: 3.1.0
+info:
+  title: house_bills_be API
+  version: 0.1.0
+  description: |
+    Contract between the house_bills_be backend and the house_bills_fe Angular frontend.
+
+    Every operation carries:
+    - `x-status`: `implemented` (served by the backend today) or `planned` (agreed in the backlog, not built yet).
+    - `x-backlog`: the backlog feature (`docs/backlog/features/NNN-*.md`) that delivers it.
+
+    Conventions:
+    - Authentication: `Authorization: Bearer <access token>` from `POST /api/v1/auth/login`, except the auth endpoints.
+    - Errors: RFC 9457 `application/problem+json` (`Problem`). Validation errors add `errors` (field → message).
+    - Ownership: a resource the current user may not see answers **404**, the same as a missing one, so ids cannot be probed.
+    - Closed periods: a billing period is closed only when it is `COMPLETED` (after the split). Nobody, tenant or admin, can change its readings, invoice, membership or previous readings: **409**. Payments are not period edits and stay allowed after close.
+    - Money: amounts are strings with exact decimals plus an ISO 4217 currency (`Money`), e.g. `{"amount": "67.30", "currency": "PEN"}` (feature 13). Until feature 13 lands, implemented endpoints send plain amounts.
+    - Dates: `date` = `YYYY-MM-DD`; instants = ISO 8601 UTC; billing months = `YYYY-MM`.
+    - Feature flags: features behind a flag answer **404** when the flag is off for the property; `GET /api/v1/me/capabilities` lists the active flags (feature 20).
+    - Soft delete: every delete is a soft delete; lists hide deleted items unless `includeDeleted=true` (feature 14).
+
+servers:
+  - url: http://localhost:8080
+    description: Local development
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Auth
+  - name: Users
+  - name: Capabilities
+  - name: Feature flags
+  - name: Properties
+  - name: Tenants
+  - name: Contracts
+  - name: Bill templates
+  - name: Billing periods
+  - name: Readings
+  - name: Payments
+  - name: Invoices
+  - name: Tenant history
+
+paths:
+  # ---------------------------------------------------------------- Auth
+  /api/v1/auth/login:
+    post:
+      operationId: postAuthLogin
+      tags: [Auth]
+      summary: Log in with email and password
+      x-status: implemented
+      x-backlog: login-auth (merged)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: 'Tokens (response has `Cache-Control: no-store`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Invalid email or password, or account locked (same body, `Invalid email or password`)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '403':
+          description: Account blocked
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/v1/auth/refresh:
+    post:
+      operationId: postAuthRefresh
+      tags: [Auth]
+      summary: Exchange a refresh token for new tokens (rotation)
+      x-status: implemented
+      x-backlog: login-auth (merged)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '200':
+          description: New tokens
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TokenResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/auth/logout:
+    post:
+      operationId: postAuthLogout
+      tags: [Auth]
+      summary: Revoke a refresh token
+      x-status: implemented
+      x-backlog: login-auth (merged)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RefreshTokenRequest' }
+      responses:
+        '204': { description: Logged out }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  # ---------------------------------------------------------------- Users
+  /api/v1/users:
+    post:
+      operationId: postUsers
+      tags: [Users]
+      summary: Create a user (ADMIN)
+      x-status: implemented
+      x-backlog: login-auth (merged)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+      responses:
+        '201':
+          description: Created; `Location` header points to the user
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    get:
+      operationId: listUsers
+      tags: [Users]
+      summary: List users (PLATFORM_ADMIN, read-only)
+      x-status: planned
+      x-backlog: 5
+      parameters:
+        - { name: search, in: query, schema: { type: string } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: Users
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/UserPage' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /api/v1/users/{userId}/status:
+    patch:
+      operationId: patchUsersStatus
+      tags: [Users]
+      summary: Block or unblock a user (ADMIN; not yourself)
+      x-status: implemented
+      x-backlog: login-auth (merged)
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status: { type: string, enum: [ACTIVE, BLOCKED] }
+      responses:
+        '204': { description: Status changed; blocking revokes every session }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/users/{userId}/password:
+    post:
+      operationId: postUsersPassword
+      tags: [Users]
+      summary: Regenerate a user's password (PLATFORM_ADMIN); shown once to copy
+      x-status: planned
+      x-backlog: 6
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '200':
+          description: 'The new password (`Cache-Control: no-store`)'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [password]
+                properties:
+                  password: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/users/{userId}/password/send:
+    post:
+      operationId: postUsersPasswordSend
+      tags: [Users]
+      summary: Send the regenerated password by email or WhatsApp (flags EMAIL_SENDING / WHATSAPP_SENDING)
+      x-status: planned
+      x-backlog: 6
+      parameters:
+        - $ref: '#/components/parameters/UserId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [channel]
+              properties:
+                channel: { type: string, enum: [EMAIL, WHATSAPP] }
+      responses:
+        '202': { description: Sending accepted }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Capabilities / flags
+  /api/v1/me/capabilities:
+    get:
+      operationId: getMeCapabilities
+      tags: [Capabilities]
+      summary: Feature flags active for the current user's properties
+      x-status: planned
+      x-backlog: 20
+      responses:
+        '200':
+          description: Active flags per property
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [properties]
+                properties:
+                  properties:
+                    type: array
+                    items:
+                      type: object
+                      required: [propertyId, flags]
+                      properties:
+                        propertyId: { type: string }
+                        flags:
+                          type: array
+                          items: { $ref: '#/components/schemas/FeatureFlagName' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /api/v1/properties/{propertyId}/feature-flags:
+    get:
+      operationId: listPropertiesFeatureFlags
+      tags: [Feature flags]
+      summary: Flags of a property with their values (PLATFORM_ADMIN)
+      x-status: planned
+      x-backlog: 20
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+      responses:
+        '200':
+          description: Flags
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/FeatureFlag' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/feature-flags/{flag}:
+    put:
+      operationId: updatePropertiesFeatureFlagsById
+      tags: [Feature flags]
+      summary: Turn a flag on or off for a property (PLATFORM_ADMIN)
+      x-status: planned
+      x-backlog: 20
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - name: flag
+          in: path
+          required: true
+          schema: { $ref: '#/components/schemas/FeatureFlagName' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [enabled]
+              properties:
+                enabled: { type: boolean }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FeatureFlag' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Properties
+  /api/v1/properties:
+    get:
+      operationId: listProperties
+      tags: [Properties]
+      summary: My properties (property admin); all properties for PLATFORM_ADMIN (read-only)
+      x-status: planned
+      x-backlog: 21
+      parameters:
+        - { name: search, in: query, description: 'Case-insensitive "contains" on the name, matched literally', schema: { type: string } }
+        - { name: active, in: query, schema: { type: boolean, default: true } }
+        - $ref: '#/components/parameters/IncludeDeleted'
+      responses:
+        '200':
+          description: Properties
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Property' }
+    post:
+      operationId: postProperties
+      tags: [Properties]
+      summary: Create a property (the current user becomes its admin)
+      x-status: planned
+      x-backlog: 21
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Property' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/v1/properties/{propertyId}:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+    get:
+      operationId: getPropertiesById
+      tags: [Properties]
+      summary: One of my properties
+      x-status: planned
+      x-backlog: 21
+      responses:
+        '200':
+          description: Property
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Property' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updatePropertiesById
+      tags: [Properties]
+      summary: Edit a property
+      x-status: planned
+      x-backlog: 21
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PropertyRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Property' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deletePropertiesById
+      tags: [Properties]
+      summary: Soft-delete a property (history stays readable)
+      x-status: planned
+      x-backlog: 21
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/deactivation:
+    post:
+      operationId: postPropertiesDeactivation
+      tags: [Properties]
+      summary: Deactivate a property (no new billing periods)
+      x-status: planned
+      x-backlog: 21
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+      responses:
+        '200':
+          description: Deactivated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Property' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Tenants
+  /api/v1/properties/{propertyId}/tenants:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+    get:
+      operationId: listPropertiesTenants
+      tags: [Tenants]
+      summary: Tenants of my property
+      x-status: planned
+      x-backlog: 22
+      parameters:
+        - $ref: '#/components/parameters/IncludeDeleted'
+      responses:
+        '200':
+          description: Tenants
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Tenant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: postPropertiesTenants
+      tags: [Tenants]
+      summary: Register a tenant (existing user or a new TENANT user)
+      description: Nobody is added to open periods automatically; the response lists them for the "add to the current period?" popup (feature 15).
+      x-status: planned
+      x-backlog: 22
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TenantRegistrationRequest' }
+      responses:
+        '201':
+          description: Registered
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Tenant'
+                  - $ref: '#/components/schemas/OpenPeriodsWithoutTenant'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/properties/{propertyId}/tenants/{tenantId}:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+      - $ref: '#/components/parameters/TenantId'
+    get:
+      operationId: getPropertiesTenantsById
+      tags: [Tenants]
+      summary: One tenant of my property
+      x-status: planned
+      x-backlog: 22
+      responses:
+        '200':
+          description: Tenant
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updatePropertiesTenantsById
+      tags: [Tenants]
+      summary: Edit a tenant's document or dates
+      x-status: planned
+      x-backlog: 22
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TenantUpdateRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deletePropertiesTenantsById
+      tags: [Tenants]
+      summary: Remove (soft-delete) a tenant from the property; closed periods stay readable
+      x-status: planned
+      x-backlog: 10
+      responses:
+        '204': { description: Removed }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/tenants/{tenantId}/deactivate:
+    post:
+      operationId: postPropertiesTenantsDeactivate
+      tags: [Tenants]
+      summary: Deactivate a tenant from the current or the next period
+      description: |
+        A tenant who already sent a reading or a payment in the open period keeps their row there; nothing is removed or recalculated automatically (removal is `DELETE /api/v1/billing-periods/{id}/tenants/{tenantId}`).
+        Also applied automatically when the tenant's last contract ends or is deleted (feature 12).
+      x-status: planned
+      x-backlog: 10
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - $ref: '#/components/parameters/TenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [from]
+              properties:
+                from: { type: string, enum: [CURRENT_PERIOD, NEXT_PERIOD] }
+                moveOutDate: { type: string, format: date }
+      responses:
+        '200':
+          description: Deactivated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/tenants/{tenantId}/reactivate:
+    post:
+      operationId: postPropertiesTenantsReactivate
+      tags: [Tenants]
+      summary: Reactivate a tenant (included from the next opened period)
+      x-status: planned
+      x-backlog: 10
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - $ref: '#/components/parameters/TenantId'
+      responses:
+        '200':
+          description: Reactivated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tenant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Contracts
+  /api/v1/properties/{propertyId}/contracts:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+    get:
+      operationId: listPropertiesContracts
+      tags: [Contracts]
+      summary: Contracts of my property (active by default)
+      x-status: planned
+      x-backlog: 12
+      parameters:
+        - $ref: '#/components/parameters/IncludeDeleted'
+      responses:
+        '200':
+          description: Contracts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Contract' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: postPropertiesContracts
+      tags: [Contracts]
+      summary: Create a contract (optional file and opening meter readings)
+      description: A tenant is eligible for the full month of any period that overlaps a non-deleted contract. Nobody is added to open periods automatically.
+      x-status: planned
+      x-backlog: 12
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ContractForm' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Contract'
+                  - $ref: '#/components/schemas/OpenPeriodsWithoutTenant'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/contracts/{contractId}:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+      - $ref: '#/components/parameters/ContractId'
+    get:
+      operationId: getPropertiesContractsById
+      tags: [Contracts]
+      summary: One contract
+      x-status: planned
+      x-backlog: 12
+      responses:
+        '200':
+          description: Contract
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updatePropertiesContractsById
+      tags: [Contracts]
+      summary: Change dates or replace the file
+      x-status: planned
+      x-backlog: 12
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ContractForm' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contract' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deletePropertiesContractsById
+      tags: [Contracts]
+      summary: Soft-delete a contract entered by mistake
+      description: Never removes the tenant from an open period; the response lists those periods for the manual removal (feature 15).
+      x-status: planned
+      x-backlog: 12
+      responses:
+        '200':
+          description: Deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpenPeriodsWithTenant' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/contracts/{contractId}/end:
+    post:
+      operationId: postPropertiesContractsEnd
+      tags: [Contracts]
+      summary: End a contract early with a last day (stays in history as ended)
+      description: Never removes the tenant from an open period by itself; the response lists those periods for the manual removal (feature 15).
+      x-status: planned
+      x-backlog: 12
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - $ref: '#/components/parameters/ContractId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [lastDay]
+              properties:
+                lastDay: { type: string, format: date, examples: ['2026-12-31'] }
+      responses:
+        '200':
+          description: Ended
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Contract'
+                  - $ref: '#/components/schemas/OpenPeriodsWithTenant'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/contracts/{contractId}/renewals:
+    post:
+      operationId: postPropertiesContractsRenewals
+      tags: [Contracts]
+      summary: Renew a contract (new contract whose parent is the previous one)
+      x-status: planned
+      x-backlog: 12
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - $ref: '#/components/parameters/ContractId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ContractForm' }
+      responses:
+        '201':
+          description: Renewed
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Contract'
+                  - $ref: '#/components/schemas/OpenPeriodsWithoutTenant'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/contracts:
+    get:
+      operationId: listMeContracts
+      tags: [Contracts]
+      summary: My contracts (TENANT)
+      x-status: planned
+      x-backlog: 12
+      responses:
+        '200':
+          description: Contracts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Contract' }
+
+  # ---------------------------------------------------------------- Bill templates
+  /api/v1/properties/{propertyId}/bills:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+    get:
+      operationId: listPropertiesBills
+      tags: [Bill templates]
+      summary: Bill templates of my property
+      x-status: planned
+      x-backlog: 7
+      responses:
+        '200':
+          description: Templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BillTemplate' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    post:
+      operationId: postPropertiesBills
+      tags: [Bill templates]
+      summary: Create a bill template
+      description: FIXED items need an amount > 0. VARIABLE items accept 0 (or no amount), meaning "pending until the invoice".
+      x-status: planned
+      x-backlog: 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillTemplateRequest' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillTemplate' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/properties/{propertyId}/bills/{billId}:
+    parameters:
+      - $ref: '#/components/parameters/PropertyId'
+      - { name: billId, in: path, required: true, schema: { type: string } }
+    get:
+      operationId: getPropertiesBillsById
+      tags: [Bill templates]
+      summary: One bill template
+      x-status: planned
+      x-backlog: 7
+      responses:
+        '200':
+          description: Template
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillTemplate' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updatePropertiesBillsById
+      tags: [Bill templates]
+      summary: Edit a template (applies to periods opened afterwards)
+      x-status: planned
+      x-backlog: 7
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/BillTemplateRequest' }
+      responses:
+        '200':
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillTemplate' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Billing periods (admin)
+  /api/v1/properties/{propertyId}/billing-periods:
+    get:
+      operationId: listPropertiesBillingPeriods
+      tags: [Billing periods]
+      summary: Billing periods of my property, newest first
+      x-status: planned
+      x-backlog: 23
+      parameters:
+        - $ref: '#/components/parameters/PropertyId'
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/BillingPeriodStatus' } }
+      responses:
+        '200':
+          description: Periods
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BillingPeriodSummary' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/billing-periods/{billingPeriodId}:
+    get:
+      operationId: getBillingPeriodsById
+      tags: [Billing periods]
+      summary: Period detail with one row per tenant
+      x-status: planned
+      x-backlog: 23
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+      responses:
+        '200':
+          description: Detail
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/billing-periods/{billingPeriodId}/split:
+    post:
+      operationId: postBillingPeriodsSplit
+      tags: [Billing periods]
+      summary: Run the split and complete the period
+      description: Rejected while a reading is missing or not verified, or a VARIABLE item is still 0; the problem lists what is pending.
+      x-status: planned
+      x-backlog: 23
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+      responses:
+        '200':
+          description: Split done, period COMPLETED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Pending readings or VARIABLE items, or the period is already COMPLETED
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/SplitBlockedProblem' }
+
+  /api/v1/billing-periods/{billingPeriodId}/reconciliation:
+    get:
+      operationId: getBillingPeriodsReconciliation
+      tags: [Billing periods]
+      summary: Invoice total vs due vs verified payments, with each tenant's balance
+      x-status: planned
+      x-backlog: 23
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+      responses:
+        '200':
+          description: Reconciliation
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reconciliation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/billing-periods/{billingPeriodId}/balance-carry-over:
+    post:
+      operationId: postBillingPeriodsBalanceCarryOver
+      tags: [Billing periods]
+      summary: Carry tenant balances to their next bill (admin confirms; never twice)
+      x-status: planned
+      x-backlog: 23
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+      responses:
+        '200':
+          description: Balances carried over (or already carried; idempotent)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reconciliation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/billing-periods/{billingPeriodId}/tenants/{tenantId}:
+    parameters:
+      - $ref: '#/components/parameters/BillingPeriodId'
+      - $ref: '#/components/parameters/TenantId'
+    post:
+      operationId: postBillingPeriodsTenants
+      tags: [Billing periods]
+      summary: Add a tenant to an open period (recalculates shared fees)
+      x-status: planned
+      x-backlog: 15
+      responses:
+        '201':
+          description: Added
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    delete:
+      operationId: deleteBillingPeriodsTenantsById
+      tags: [Billing periods]
+      summary: Remove a tenant from an open period manually (soft delete; reading and payment stay in history)
+      x-status: planned
+      x-backlog: 15
+      responses:
+        '200':
+          description: Removed, fees recalculated
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BillingPeriodDetail' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/me/dashboard:
+    get:
+      operationId: getMeDashboard
+      tags: [Billing periods]
+      summary: Property admin dashboard
+      x-status: planned
+      x-backlog: 23
+      responses:
+        '200':
+          description: Summary per property
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dashboard' }
+
+  # ---------------------------------------------------------------- Readings
+  /api/v1/me/readings:
+    get:
+      operationId: listMeReadings
+      tags: [Readings]
+      summary: My readings of the open periods, one per metered bill (TENANT)
+      x-status: planned
+      x-backlog: 16
+      responses:
+        '200':
+          description: Readings
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Reading' }
+
+  /api/v1/me/bills/{tenantBillMonthlyId}/reading:
+    put:
+      operationId: updateMeBillsReading
+      tags: [Readings]
+      summary: Send or correct my current reading (TENANT)
+      description: |
+        Accepted for any period that is not COMPLETED, even after the calendar month ended.
+        Rejected with 409 once the admin verified it. Also updates the previous reading of my next open period of the same bill when it came from this one (BUG-002).
+      x-status: planned
+      x-backlog: 1, 16
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingRequest' }
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ReadingForm' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reading' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/billing-periods/{billingPeriodId}/tenants/{tenantId}/reading:
+    put:
+      operationId: updateBillingPeriodsTenantsReading
+      tags: [Readings]
+      summary: Enter or correct a tenant's current reading (property admin); keeps it verified
+      x-status: planned
+      x-backlog: 16
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+        - $ref: '#/components/parameters/TenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ReadingRequest' }
+          multipart/form-data:
+            schema: { $ref: '#/components/schemas/ReadingForm' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reading' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/billing-periods/{billingPeriodId}/tenants/{tenantId}/reading/verification:
+    post:
+      operationId: postBillingPeriodsTenantsReadingVerification
+      tags: [Readings]
+      summary: Verify a tenant's reading (property admin); locks it for the tenant
+      x-status: planned
+      x-backlog: 16
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+        - $ref: '#/components/parameters/TenantId'
+      responses:
+        '200':
+          description: Verified
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reading' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/billing-periods/{billingPeriodId}/tenants/{tenantId}/previous-reading:
+    put:
+      operationId: updateBillingPeriodsTenantsPreviousReading
+      tags: [Readings]
+      summary: Correct the previous reading of an open period (property admin)
+      description: Rejected with 400 when negative or higher than the current reading already entered. Never changes the previous period.
+      x-status: planned
+      x-backlog: 18
+      parameters:
+        - $ref: '#/components/parameters/BillingPeriodId'
+        - $ref: '#/components/parameters/TenantId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [previousReading]
+              properties:
+                previousReading: { type: string, examples: ['4102'] }
+                note: { type: string }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Reading' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /api/v1/me/bills/{tenantBillMonthlyId}/reading/recognitions:
+    post:
+      operationId: postMeBillsReadingRecognitions
+      tags: [Readings]
+      summary: Upload a meter photo to read the value automatically (flag METER_OCR)
+      description: Starts recognition in the background and returns its id; the reading is not saved until it is sent with PUT …/reading.
+      x-status: planned
+      x-backlog: 19
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [photo]
+              properties:
+                photo: { type: string, format: binary, description: 'JPEG or PNG, at most 10 MB' }
+      responses:
+        '202':
+          description: Recognition started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recognition' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/bills/{tenantBillMonthlyId}/reading/recognitions/{recognitionId}:
+    get:
+      operationId: getMeBillsReadingRecognitionsById
+      tags: [Readings]
+      summary: Poll a meter recognition
+      x-status: planned
+      x-backlog: 19
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+        - $ref: '#/components/parameters/RecognitionId'
+      responses:
+        '200':
+          description: Recognition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recognition' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Payments
+  /api/v1/me/bills/{tenantBillMonthlyId}/payment:
+    post:
+      operationId: postMeBillsPayment
+      tags: [Payments]
+      summary: Mark one of my bills as paid, with an optional proof (TENANT)
+      description: |
+        Allowed before the split (estimated bill) and after the period is closed. A new proof replaces the linked one; no file keeps it.
+        Implemented today: no body or multipart `file`. Planned (feature 3 AC4d): optional `amount` (defaults to the bill's amount at that moment).
+      x-status: implemented
+      x-backlog: 3
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+      requestBody:
+        required: false
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file: { type: string, format: binary, description: 'PDF, PNG or JPEG (detected from the bytes), at most 10 MB' }
+                amount: { type: string, description: 'planned (AC4d)', examples: ['67.30'] }
+      responses:
+        '200':
+          description: Marked paid
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '400':
+          description: '`The payment proof must be a PDF, PNG or JPEG file`, `The payment proof file is empty`, `The payment proof file is larger than 10 MB`, `The request is too large`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404':
+          description: '`Tenant bill not found` (missing or not mine)'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '409':
+          description: planned — payment already verified (tenant cannot change it)
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/v1/me/payments:
+    post:
+      operationId: postMePayments
+      tags: [Payments]
+      summary: Mark several of my bills paid together with one proof (TENANT)
+      description: The file is stored once and linked to each bill. If any bill is missing or not mine, nothing is saved (404).
+      x-status: planned
+      x-backlog: 3
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [tenantBillMonthlyIds]
+              properties:
+                tenantBillMonthlyIds:
+                  type: array
+                  items: { type: string }
+                amounts:
+                  type: array
+                  description: Same order as `tenantBillMonthlyIds`; omitted → each bill's amount
+                  items: { type: string }
+                file: { type: string, format: binary }
+      responses:
+        '200':
+          description: Marked paid
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Payment' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/me/payments/recognitions:
+    post:
+      operationId: postMePaymentsRecognitions
+      tags: [Payments]
+      summary: Read the amount from a payment proof (flag PAYMENT_OCR); editable suggestion
+      x-status: planned
+      x-backlog: 3
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '202':
+          description: Recognition started
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recognition' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+
+  /api/v1/me/payments/recognitions/{recognitionId}:
+    get:
+      operationId: getMePaymentsRecognitionsById
+      tags: [Payments]
+      summary: Poll a payment-proof recognition
+      x-status: planned
+      x-backlog: 3
+      parameters:
+        - $ref: '#/components/parameters/RecognitionId'
+      responses:
+        '200':
+          description: Recognition
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Recognition' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/v1/tenant-bills/{tenantBillMonthlyId}/payment-proof:
+    get:
+      operationId: getTenantBillsPaymentProof
+      tags: [Payments]
+      summary: Download a payment proof (owning tenant or the property's admin)
+      x-status: implemented
+      x-backlog: 3
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+      responses:
+        '200':
+          description: 'The file inline; `Content-Type` detected at upload; `Content-Disposition: inline; filename=…; filename*=UTF-8''…`; `X-Content-Type-Options: nosniff`'
+          content:
+            application/pdf: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            image/jpeg: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: '`Tenant bill not found` or `Payment proof not found`'
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
+  /api/v1/tenant-bills/{tenantBillMonthlyId}/payment/verification:
+    post:
+      operationId: postTenantBillsPaymentVerification
+      tags: [Payments]
+      summary: Verify a tenant's payment (property admin)
+      x-status: planned
+      x-backlog: 3
+      parameters:
+        - $ref: '#/components/parameters/TenantBillMonthlyId'
+      responses:
+        '200':
+          description: Verified
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Payment' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Invoices
+  /api/v1/bills/monthly/{billingPeriodId}/invoice:
+    parameters:
+      - $ref: '#/components/parameters/BillingPeriodId'
+    post:
+      operationId: postBillsMonthlyInvoice
+      tags: [Invoices]
+      summary: Upload the provider invoice (PDF or image); AI extraction when AI_EXTRACTION is on
+      x-status: planned
+      x-backlog: 8, 9
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '202':
+          description: Stored; extraction running (status PENDING) or not requested (status MANUAL)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+    get:
+      operationId: getBillsMonthlyInvoice
+      tags: [Invoices]
+      summary: Invoice values and extraction status (poll while PENDING)
+      x-status: planned
+      x-backlog: 8, 9
+      responses:
+        '200':
+          description: Invoice
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      operationId: updateBillsMonthlyInvoice
+      tags: [Invoices]
+      summary: Confirm or edit the invoice values (total, unit price, VARIABLE item amounts)
+      x-status: planned
+      x-backlog: 8
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvoiceValues' }
+      responses:
+        '200':
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Invoice' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Tenant history
+  /api/v1/me/bills/history:
+    get:
+      operationId: listMeBillsHistory
+      tags: [Tenant history]
+      summary: My closed periods (JSON, paged) or CSV download (flag DOWNLOADS)
+      x-status: planned
+      x-backlog: 2, 11
+      parameters:
+        - { name: from, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+        - { name: to, in: query, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Size'
+      responses:
+        '200':
+          description: History
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HistoryEntry' }
+            text/csv:
+              schema: { type: string }
+
+  /api/v1/me/bills/history/{yearMonth}:
+    get:
+      operationId: getMeBillsHistoryById
+      tags: [Tenant history]
+      summary: One month of my history
+      x-status: planned
+      x-backlog: 11
+      parameters:
+        - { name: yearMonth, in: path, required: true, schema: { type: string, pattern: '^\d{4}-\d{2}$' } }
+      responses:
+        '200':
+          description: Month
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HistoryEntry' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    UserId: { name: userId, in: path, required: true, schema: { type: string } }
+    PropertyId: { name: propertyId, in: path, required: true, schema: { type: string } }
+    TenantId: { name: tenantId, in: path, required: true, schema: { type: string } }
+    ContractId: { name: contractId, in: path, required: true, schema: { type: string } }
+    BillingPeriodId: { name: billingPeriodId, in: path, required: true, schema: { type: string } }
+    TenantBillMonthlyId: { name: tenantBillMonthlyId, in: path, required: true, description: 'One tenant, one bill, one period', schema: { type: string } }
+    RecognitionId: { name: recognitionId, in: path, required: true, schema: { type: string } }
+    IncludeDeleted: { name: includeDeleted, in: query, schema: { type: boolean, default: false } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+
+  responses:
+    BadRequest:
+      description: Invalid request
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: '`Authentication required` (with `WWW-Authenticate: Bearer`)'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: '`Access denied` (wrong role) or a forbidden operation'
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Missing, or not visible to the current user
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflict with the current state (closed period, already verified, duplicate)
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: object
+          additionalProperties: { type: string }
+
+    SplitBlockedProblem:
+      allOf:
+        - $ref: '#/components/schemas/Problem'
+        - type: object
+          properties:
+            missingReadings: { type: array, items: { type: string, description: tenantId } }
+            unverifiedReadings: { type: array, items: { type: string, description: tenantId } }
+            pendingVariableItems: { type: array, items: { type: string, description: billItemId } }
+            inconsistentReadings: { type: array, items: { type: string, description: tenantId } }
+
+    Money:
+      type: object
+      required: [amount, currency]
+      properties:
+        amount: { type: string, pattern: '^-?\d+(\.\d+)?$', examples: ['67.30'] }
+        currency: { type: string, examples: ['PEN'] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email }
+        password: { type: string, description: at most 72 UTF-8 bytes }
+
+    RefreshTokenRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+
+    TokenResponse:
+      type: object
+      properties:
+        accessToken: { type: string }
+        tokenType: { type: string, const: Bearer }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+
+    Role:
+      type: string
+      enum: [ADMIN, TENANT]
+      description: 'ADMIN = property admin. PLATFORM_ADMIN (read-only platform admin) is planned in feature 5.'
+
+    CreateUserRequest:
+      type: object
+      required: [name, lastName, email, userName, phoneNumber, password, role]
+      properties:
+        name: { type: string }
+        lastName: { type: string }
+        email: { type: string, format: email }
+        userName: { type: string }
+        phoneNumber: { type: string, examples: ['+51987654321'] }
+        password: { type: string, minLength: 8, description: at most 72 UTF-8 bytes }
+        role: { $ref: '#/components/schemas/Role' }
+
+    User:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        lastName: { type: string }
+        email: { type: string }
+        userName: { type: string }
+        phoneNumber: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+        status: { type: string, enum: [ACTIVE, BLOCKED, DISABLED] }
+
+    UserPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/User' } }
+        page: { type: integer }
+        size: { type: integer }
+        total: { type: integer }
+
+    FeatureFlagName:
+      type: string
+      enum: [METER_OCR, PAYMENT_OCR, AI_EXTRACTION, DOWNLOADS, EMAIL_SENDING, WHATSAPP_SENDING]
+
+    FeatureFlag:
+      type: object
+      properties:
+        flag: { $ref: '#/components/schemas/FeatureFlagName' }
+        enabled: { type: boolean }
+        source: { type: string, enum: [PROPERTY, GLOBAL_DEFAULT] }
+        updatedBy: { type: string }
+        updatedAt: { type: string, format: date-time }
+
+    PropertyRequest:
+      type: object
+      required: [name, address]
+      properties:
+        name: { type: string }
+        address: { type: string }
+        description: { type: string }
+        currency: { type: string, default: PEN }
+
+    Property:
+      allOf:
+        - $ref: '#/components/schemas/PropertyRequest'
+        - type: object
+          properties:
+            id: { type: string }
+            adminId: { type: string }
+            active: { type: boolean }
+            deleted: { type: boolean }
+
+    TenantRegistrationRequest:
+      type: object
+      required: [identifierDocumentType, identifierDocumentNumber, moveInDate]
+      description: Exactly one of `userId` (existing user) or `newUser` (creates a TENANT user).
+      properties:
+        userId: { type: string }
+        newUser: { $ref: '#/components/schemas/CreateUserRequest' }
+        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        identifierDocumentNumber: { type: string }
+        moveInDate: { type: string, format: date }
+
+    TenantUpdateRequest:
+      type: object
+      properties:
+        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        identifierDocumentNumber: { type: string }
+        moveInDate: { type: string, format: date }
+        moveOutDate: { type: string, format: date }
+
+    Tenant:
+      type: object
+      properties:
+        id: { type: string }
+        propertyId: { type: string }
+        userId: { type: string }
+        fullName: { type: string }
+        identifierDocumentType: { type: string, enum: [PASSPORT, NATIONAL_ID] }
+        identifierDocumentNumber: { type: string }
+        moveInDate: { type: string, format: date }
+        moveOutDate: { type: [string, 'null'], format: date }
+        active: { type: boolean }
+        deleted: { type: boolean }
+
+    OpenPeriodRef:
+      type: object
+      properties:
+        billingPeriodId: { type: string }
+        billName: { type: string }
+        billingPeriod: { type: string, examples: ['2026-12'] }
+
+    OpenPeriodsWithoutTenant:
+      type: object
+      properties:
+        openPeriodsWithoutTenant:
+          type: array
+          description: Open periods the tenant is eligible for but not in; drives the "add to the current period?" popup
+          items: { $ref: '#/components/schemas/OpenPeriodRef' }
+
+    OpenPeriodsWithTenant:
+      type: object
+      properties:
+        openPeriodsWithTenant:
+          type: array
+          description: Open periods the tenant is still in; removal is manual (feature 15)
+          items: { $ref: '#/components/schemas/OpenPeriodRef' }
+
+    ContractForm:
+      type: object
+      required: [tenantId, startDate, endDate]
+      properties:
+        tenantId: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        file: { type: string, format: binary }
+        openingReadings:
+          type: string
+          description: 'JSON array of {billId, reading} for a first contract (feature 18), e.g. [{"billId":"b1","reading":"4102"}]'
+
+    Contract:
+      type: object
+      properties:
+        id: { type: string }
+        propertyId: { type: string }
+        tenantId: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        status: { type: string, enum: [ACTIVE, ENDED, DELETED] }
+        hasFile: { type: boolean }
+        parentContractId: { type: [string, 'null'] }
+        openingReadings:
+          type: array
+          items:
+            type: object
+            properties:
+              billId: { type: string }
+              reading: { type: string }
+        deletedAt: { type: [string, 'null'], format: date-time }
+        deletedBy: { type: [string, 'null'] }
+
+    ChargeType:
+      type: string
+      enum: [GENERAL, PER_CONSUME, PROPORTIONAL, PER_TENANT]
+      description: 'GENERAL = fee / tenant count; PER_CONSUME = fee × consumption; PROPORTIONAL = fee × my consumption / total consumption; PER_TENANT = fee for each tenant.'
+
+    BillItemRequest:
+      type: object
+      required: [label, chargeType, feeMode]
+      properties:
+        label: { type: string }
+        description: { type: string }
+        chargeType: { $ref: '#/components/schemas/ChargeType' }
+        feeMode: { type: string, enum: [FIXED, VARIABLE] }
+        feeAmount: { type: string, description: 'FIXED: > 0. VARIABLE: 0 or absent = pending until the invoice.' }
+
+    BillTemplateRequest:
+      type: object
+      required: [name, type, items]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        type:
+          type: object
+          required: [label, unit]
+          properties:
+            label: { type: string, examples: [Electricity] }
+            description: { type: string }
+            unit: { type: string, examples: [kWh] }
+        items:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/BillItemRequest' }
+
+    BillTemplate:
+      allOf:
+        - $ref: '#/components/schemas/BillTemplateRequest'
+        - type: object
+          properties:
+            id: { type: string }
+            propertyId: { type: string }
+            items:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/BillItemRequest'
+                  - type: object
+                    properties:
+                      id: { type: string }
+
+    BillingPeriodStatus:
+      type: string
+      enum: [IN_PROGRESS, FULFILLED, COMPLETED]
+      description: COMPLETED = closed (after the split); nobody can edit it.
+
+    ReadingStatus:
+      type: string
+      enum: [MISSING, SENT, VERIFIED, INCONSISTENT]
+      description: INCONSISTENT = the previous reading propagated from the last period is higher than the current reading (BUG-002); blocks the split.
+
+    PaymentStatus:
+      type: string
+      enum: [UNPAID, PAID_TO_VERIFY, VERIFIED]
+
+    BillingPeriodSummary:
+      type: object
+      properties:
+        id: { type: string }
+        billId: { type: string }
+        billName: { type: string }
+        billingPeriod: { type: string, examples: ['2026-12'] }
+        status: { $ref: '#/components/schemas/BillingPeriodStatus' }
+        readingsToVerify: { type: integer }
+        paymentsToVerify: { type: integer }
+        paymentSummary: { type: string, enum: [PAID, PARTIALLY_PAID, UNPAID] }
+
+    BillingPeriodDetail:
+      allOf:
+        - $ref: '#/components/schemas/BillingPeriodSummary'
+        - type: object
+          properties:
+            invoiceTotal: { $ref: '#/components/schemas/Money' }
+            items:
+              type: array
+              items:
+                type: object
+                properties:
+                  billItemId: { type: string }
+                  label: { type: string }
+                  chargeType: { $ref: '#/components/schemas/ChargeType' }
+                  feeMode: { type: string, enum: [FIXED, VARIABLE] }
+                  feeAmount: { $ref: '#/components/schemas/Money' }
+                  pending: { type: boolean, description: VARIABLE item still at 0 }
+            tenants:
+              type: array
+              items: { $ref: '#/components/schemas/TenantBillRow' }
+
+    TenantBillRow:
+      type: object
+      properties:
+        tenantBillMonthlyId: { type: string }
+        tenantId: { type: string }
+        tenantName: { type: string }
+        reading: { $ref: '#/components/schemas/Reading' }
+        feeItems:
+          type: array
+          items:
+            type: object
+            properties:
+              billItemId: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+        invoiceDifferenceShare: { $ref: '#/components/schemas/Money' }
+        carriedOverBalance: { $ref: '#/components/schemas/Money' }
+        finalAmount: { $ref: '#/components/schemas/Money' }
+        estimated: { type: boolean, description: true until the split }
+        payment: { $ref: '#/components/schemas/Payment' }
+
+    ReadingRequest:
+      type: object
+      required: [reading]
+      properties:
+        reading: { type: string, examples: ['4186'] }
+
+    ReadingForm:
+      type: object
+      required: [reading]
+      properties:
+        reading: { type: string }
+        photo: { type: string, format: binary, description: 'JPEG or PNG, optional' }
+        source: { type: string, enum: [TYPED, PHOTO, CORRECTED], description: 'Whether the value came from meter recognition (feature 19)' }
+
+    Reading:
+      type: object
+      properties:
+        tenantBillMonthlyId: { type: string }
+        billName: { type: string }
+        unit: { type: string, examples: [kWh] }
+        billingPeriod: { type: string, examples: ['2026-12'] }
+        previousReading: { type: string }
+        previousReadingSource: { type: string, enum: [PREVIOUS_PERIOD, OPENING, MANUAL] }
+        currentReading: { type: [string, 'null'] }
+        consumption: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/ReadingStatus' }
+        hasPhoto: { type: boolean }
+        enteredBy: { type: [string, 'null'], enum: [TENANT, ADMIN, null] }
+        enteredAt: { type: [string, 'null'], format: date-time }
+        verifiedBy: { type: [string, 'null'] }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+        editableByMe: { type: boolean }
+        history:
+          type: array
+          items:
+            type: object
+            properties:
+              event: { type: string, enum: [SENT, CORRECTED, VERIFIED, PREVIOUS_CORRECTED] }
+              value: { type: string }
+              by: { type: string }
+              byRole: { type: string, enum: [TENANT, ADMIN] }
+              at: { type: string, format: date-time }
+              note: { type: string }
+
+    Recognition:
+      type: object
+      properties:
+        id: { type: string }
+        status: { type: string, enum: [PENDING, DONE, FAILED] }
+        value: { type: [string, 'null'], description: suggested reading or amount }
+        confidence: { type: [number, 'null'], minimum: 0, maximum: 1 }
+        message: { type: [string, 'null'], examples: ["Couldn't read it, type it yourself"] }
+
+    Payment:
+      type: object
+      description: |
+        Implemented today: `tenantBillMonthlyId`, `paid`, `paidAt`, `hasProof`.
+        Planned (feature 3 AC4d–AC4k): `status`, `paidAmount`, `finalAmount`, `balance`, `verifiedBy`, `verifiedAt`.
+      properties:
+        tenantBillMonthlyId: { type: string }
+        paid: { type: boolean }
+        paidAt: { type: [string, 'null'], format: date-time }
+        hasProof: { type: boolean }
+        status: { $ref: '#/components/schemas/PaymentStatus' }
+        paidAmount: { $ref: '#/components/schemas/Money' }
+        finalAmount: { $ref: '#/components/schemas/Money' }
+        balance:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: 'finalAmount − paidAmount; > 0 owes, < 0 credit. Fully paid = VERIFIED and balance ≤ 0.'
+        verifiedBy: { type: [string, 'null'] }
+        verifiedAt: { type: [string, 'null'], format: date-time }
+
+    Reconciliation:
+      type: object
+      properties:
+        billingPeriodId: { type: string }
+        invoiceTotal: { $ref: '#/components/schemas/Money' }
+        totalDue: { $ref: '#/components/schemas/Money' }
+        totalVerified: { $ref: '#/components/schemas/Money' }
+        missing: { $ref: '#/components/schemas/Money' }
+        carriedOver: { type: boolean }
+        carriedOverAt: { type: [string, 'null'], format: date-time }
+        tenants:
+          type: array
+          items:
+            type: object
+            properties:
+              tenantId: { type: string }
+              tenantName: { type: string }
+              due: { $ref: '#/components/schemas/Money' }
+              verifiedPaid: { $ref: '#/components/schemas/Money' }
+              balance: { $ref: '#/components/schemas/Money' }
+
+    Dashboard:
+      type: object
+      properties:
+        properties:
+          type: array
+          items:
+            type: object
+            properties:
+              propertyId: { type: string }
+              propertyName: { type: string }
+              openPeriods: { type: array, items: { $ref: '#/components/schemas/BillingPeriodSummary' } }
+              readingsToVerify: { type: integer }
+              paymentsToVerify: { type: integer }
+              pendingPayments: { type: integer }
+              pendingVariableItems: { type: integer }
+
+    InvoiceValues:
+      type: object
+      properties:
+        total: { $ref: '#/components/schemas/Money' }
+        totalConsumption: { type: string }
+        unitPrice: { $ref: '#/components/schemas/Money' }
+        variableItems:
+          type: array
+          items:
+            type: object
+            properties:
+              billItemId: { type: string }
+              amount: { $ref: '#/components/schemas/Money' }
+
+    Invoice:
+      allOf:
+        - $ref: '#/components/schemas/InvoiceValues'
+        - type: object
+          properties:
+            billingPeriodId: { type: string }
+            hasFile: { type: boolean }
+            extractionStatus: { type: string, enum: [MANUAL, PENDING, DONE, FAILED] }
+            extractedValues: { $ref: '#/components/schemas/InvoiceValues' }
+            confirmed: { type: boolean }
+
+    HistoryEntry:
+      type: object
+      properties:
+        billingPeriod: { type: string, examples: ['2026-11'] }
+        billName: { type: string }
+        previousReading: { type: string }
+        currentReading: { type: string }
+        consumption: { type: string }
+        finalAmount: { $ref: '#/components/schemas/Money' }
+        payment: { $ref: '#/components/schemas/Payment' }

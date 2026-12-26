@@ -8,7 +8,10 @@ How the main request flows of `house_bills_be` work, end to end. Keep these docu
 | Create user, block / unblock user, bootstrap admin | [user-management.md](user-management.md) | working (endpoints + MongoDB) |
 | Property search | [property-search.md](property-search.md) | use case + MongoDB adapter; no endpoint |
 | Monthly billing period creation | [billing-period.md](billing-period.md) | working (scheduler + MongoDB); tenants cannot be created through the API yet |
+| Tenant marks a month paid (optional proof), payment proof download | [tenant-payment.md](tenant-payment.md) | working (endpoints + MongoDB GridFS) |
 | Bill upload and data extraction | — | planned: `odd/tasks/bill-extraction.md`, ADR 0003 (draft) |
+
+The HTTP contract for the frontend, implemented and planned endpoints, is `docs/api/openapi.yaml` (OpenAPI 3.1; each operation has `x-status` and `x-backlog`). Update it with every endpoint change.
 
 Every output port has a reactive MongoDB adapter (`infrastructure/output/persistence`); indexes are Flamingock changes in `persistence/migration` (ADR 0004).
 
@@ -19,17 +22,18 @@ HTTP request
   -> infrastructure.input.web   (router -> handler: read + validate body, map to command)
   -> application.use_case       (orchestrates; business rules live in domain)
   -> domain / application ports (UserPort, AuthTokenPort, LoginAttemptPort, PasswordHasherPort, ...)
-  -> infrastructure.output      (MongoDB repositories, JWT, BCrypt)
+  -> infrastructure.output      (MongoDB repositories, GridFS files, JWT, BCrypt)
 ```
 
 Errors raised anywhere in a handler are turned into RFC 9457 `application/problem+json` responses by `ErrorResponseMapper`:
 
 | Error | Status |
 |-------|--------|
+| `InvalidPaymentProofException`, `DataBufferLimitException` (multipart too large) | 400 |
 | `RequestValidationException` (body constraints), `IllegalArgumentException` (generic detail `Invalid request`; the message is only logged at debug), malformed JSON | 400 |
 | `InvalidCredentialsException`, `InvalidRefreshTokenException`, `AuthenticationException`, `AccountLockedException` (same body as invalid credentials) | 401 |
 | `AccountBlockedException`, `ForbiddenOperationException`, `AccessDeniedException` | 403 |
-| `UserNotFoundException` | 404 |
+| `UserNotFoundException`, `TenantBillNotFoundException`, `PaymentProofNotFoundException` | 404 |
 | `UserAlreadyExistsException` | 409 |
 | `UnsupportedOperationException` | 501 |
 | anything else | 500 (logged) |

@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
@@ -81,7 +83,9 @@ class ReconstituteTest {
             new BigDecimal("38.90"),
             items,
             "adjusted",
-            TenantBillStatus.FULFILLED);
+            TenantBillStatus.FULFILLED,
+            PaymentStatus.PAYED,
+            Instant.parse("2027-01-05T10:00:00Z"));
 
     // then
     assertAll(
@@ -96,6 +100,8 @@ class ReconstituteTest {
         () -> assertEquals(new BigDecimal("38.90"), bill.getFinalTotalFee()),
         () -> assertEquals(items, bill.getFeeItems()),
         () -> assertEquals("adjusted", bill.getObservation()),
-        () -> assertEquals(TenantBillStatus.FULFILLED, bill.getStatus()));
+        () -> assertEquals(TenantBillStatus.FULFILLED, bill.getStatus()),
+        () -> assertEquals(PaymentStatus.PAYED, bill.getPaymentStatus()),
+        () -> assertEquals(Instant.parse("2027-01-05T10:00:00Z"), bill.getPaidAt()));
   }
 }

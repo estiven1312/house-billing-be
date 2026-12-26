@@ -5,15 +5,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import pe.com.peruapps.house_bills_be.domain.entity.Tenant;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthly;
 import pe.com.peruapps.house_bills_be.domain.entity.TenantBillMonthlyItem;
+import pe.com.peruapps.house_bills_be.domain.enums.PaymentStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TenantBillStatus;
 import pe.com.peruapps.house_bills_be.domain.enums.TypeIdentifierDocument;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
+import pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.TenantBillMonthlyDocument;
 
 class TenantDocumentMapperTest {
 
@@ -50,7 +53,8 @@ class TenantDocumentMapperTest {
         TenantBillMonthly.reconstitute(
             new Id("tbm-1"), new Id("bm-1"), new Id("tenant-1"), new BigDecimal("100.5"),
             new BigDecimal("120.25"), "file-1", new BigDecimal("40.00"), new BigDecimal("-1.10"),
-            new BigDecimal("38.90"), List.of(item), "adjusted", TenantBillStatus.FULFILLED);
+            new BigDecimal("38.90"), List.of(item), "adjusted", TenantBillStatus.FULFILLED,
+            PaymentStatus.PAYED, Instant.parse("2027-01-05T10:00:00Z"));
 
     // when
     var restored = mapper.toDomain(mapper.toDocument(bill));
@@ -69,8 +73,28 @@ class TenantDocumentMapperTest {
         () -> assertEquals(new BigDecimal("38.90"), restored.getFinalTotalFee()),
         () -> assertEquals("adjusted", restored.getObservation()),
         () -> assertEquals(TenantBillStatus.FULFILLED, restored.getStatus()),
+        () -> assertEquals(PaymentStatus.PAYED, restored.getPaymentStatus()),
+        () -> assertEquals(Instant.parse("2027-01-05T10:00:00Z"), restored.getPaidAt()),
         () -> assertEquals(item.getId(), restoredItem.getId()),
         () -> assertEquals(item.getBillMonthlyItemId(), restoredItem.getBillMonthlyItemId()),
         () -> assertEquals(new BigDecimal("3.50"), restoredItem.getFeeAmountCharged()));
+  }
+
+  @Test
+  void aTenantBillStoredBeforePaymentsExistedIsNotPaid() {
+    // given
+    var mapper = new TenantBillMonthlyDocumentMapper();
+    var legacy =
+        new TenantBillMonthlyDocument(
+            "tbm-1", "bm-1", "tenant-1", BigDecimal.ZERO, BigDecimal.ONE, null, BigDecimal.ZERO,
+            BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null);
+
+    // when
+    var restored = mapper.toDomain(legacy);
+
+    // then
+    assertAll(
+        () -> assertEquals(false, restored.isPaid()),
+        () -> assertNull(restored.getPaidAt()));
   }
 }

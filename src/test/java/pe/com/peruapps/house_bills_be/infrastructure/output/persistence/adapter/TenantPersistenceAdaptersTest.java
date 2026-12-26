@@ -36,7 +36,7 @@ class TenantPersistenceAdaptersTest {
   private TenantBillMonthlyDocument tenantBill(String id) {
     return new TenantBillMonthlyDocument(
         id, "bm-1", "tenant-1", BigDecimal.ZERO, BigDecimal.TEN, null, BigDecimal.ZERO,
-        BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS");
+        BigDecimal.ZERO, null, List.of(), null, "IN_PROGRESS", null, null);
   }
 
   @Test
@@ -81,5 +81,19 @@ class TenantPersistenceAdaptersTest {
     StepVerifier.create(adapter.save(bill))
         .expectError(TenantBillAlreadyExistsException.class)
         .verify();
+  }
+
+  @Test
+  void findByUserIdReturnsEveryTenancyOfTheUser() {
+    // given
+    var adapter = new TenantPersistenceAdapter(tenantRepository, new TenantDocumentMapper());
+    when(tenantRepository.findByUserId("user-1"))
+        .thenReturn(Flux.just(tenant("tenant-1"), tenant("tenant-2")));
+
+    // when / then
+    StepVerifier.create(adapter.findByUserId(new Id("user-1")))
+        .expectNextMatches(tenant -> tenant.getId().equals(new Id("tenant-1")))
+        .expectNextMatches(tenant -> tenant.getId().equals(new Id("tenant-2")))
+        .verifyComplete();
   }
 }

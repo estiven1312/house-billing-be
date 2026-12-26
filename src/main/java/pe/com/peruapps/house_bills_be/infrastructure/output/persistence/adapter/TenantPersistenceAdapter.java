@@ -25,4 +25,9 @@ public class TenantPersistenceAdapter implements TenantPort {
   public Mono<Tenant> findById(Id tenantId) {
     return repository.findById(tenantId.value()).map(mapper::toDomain);
   }
+
+  @Override
+  public Flux<Tenant> findByUserId(Id userId) {
+    return repository.findByUserId(userId.value()).map(mapper::toDomain);
+  }
 }
