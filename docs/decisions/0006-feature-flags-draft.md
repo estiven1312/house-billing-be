@@ -37,8 +37,20 @@
 
 ## Decision
 
-Pending.
+Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
+
+**F2: flags in MongoDB behind `FeatureFlagPort`**, one value per flag and property.
+
+1. A flag without a value uses its global default, and every default is off.
+2. `PLATFORM_ADMIN` changes flags through the API; each change records who and when.
+3. No plans ("basic", "pro") for now, only flags per property.
+4. A call to a disabled feature answers **404** and does not run it. Feature 20 AC3 says so and is newer than the 403 of the proposal above.
+5. `GET /api/v1/me/capabilities` returns the active flags per property. A short in-memory cache keeps reads cheap, so a change can take that long to reach every instance.
+
+Rejected: F1 (global only, needs a redeploy), F3 (a flag server is new infrastructure; the port allows it later), F4 (ties the code to a library).
 
 ## Consequences
 
-To fill once decided.
+- The backend enforces flags; hiding a button is not a guard.
+- An admin screen to change flags is not part of this decision.
+- Needs the `PLATFORM_ADMIN` role of ADR 0007 first.

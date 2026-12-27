@@ -58,7 +58,9 @@
 
 ## Decision
 
-Pending.
+Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
+
+**Postponed.** No feature being built needs a login history or a broker, and running Kafka or RabbitMQ has a cost from the first day. The lockout of ADR 0001 is unaffected. Reopen it when the analysis of login attempts is scheduled; the outbox (P2) stays the preferred delivery, and the open questions stay open.
 
 ## Consequences (to fill once decided)
 

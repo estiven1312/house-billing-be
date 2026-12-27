@@ -11,3 +11,5 @@ Architecture decision records. Drafts end in `-draft.md` until accepted.
 | [0005](0005-billing-period-partitions-and-locking-draft.md) | Monthly billing run: partitions and distributed locking | Draft | 2026-12-25 |
 | [0006](0006-feature-flags-draft.md) | Feature flags as the product differential | Draft | 2026-12-25 |
 | [0007](0007-method-security-permissions-draft.md) | Permissions with Spring Security method security | Draft | 2026-12-25 |
+| [0008](0008-tenant-alerts-draft.md) | Tenant alerts by email and WhatsApp behind feature flags | Draft | 2026-12-26 |
+| [0009](0009-file-storage-draft.md) | File storage: Cloudflare R2 behind a port | Draft | 2026-12-26 |
