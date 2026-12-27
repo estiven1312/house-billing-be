@@ -21,6 +21,7 @@ import pe.com.peruapps.house_bills_be.domain.exception.BillingPeriodClosedExcept
 import pe.com.peruapps.house_bills_be.domain.exception.ForbiddenOperationException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidCredentialsException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidHistoryRangeException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidPaymentProofException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidPropertyException;
 import pe.com.peruapps.house_bills_be.domain.exception.InvalidReadingException;
@@ -62,7 +63,7 @@ public class ErrorResponseMapper {
               TenantNotFoundException _,
               BillNotFoundException _ ->
               problem(HttpStatus.NOT_FOUND, error.getMessage());
-          case InvalidPaymentProofException _, InvalidReadingException _, InvalidBillException _, InvalidPropertyException _, InvalidTenantException _ ->
+          case InvalidPaymentProofException _, InvalidReadingException _, InvalidHistoryRangeException _, InvalidBillException _, InvalidPropertyException _, InvalidTenantException _ ->
               problem(HttpStatus.BAD_REQUEST, error.getMessage());
           case DataBufferLimitException _ -> problem(HttpStatus.BAD_REQUEST, "The request is too large");
           case UserAlreadyExistsException _, BillingPeriodClosedException _, TenantAlreadyRegisteredException _ ->

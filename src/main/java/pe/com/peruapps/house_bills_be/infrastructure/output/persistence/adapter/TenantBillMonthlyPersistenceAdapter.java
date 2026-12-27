@@ -36,4 +36,9 @@ public class TenantBillMonthlyPersistenceAdapter implements TenantBillMonthlyPor
   public Flux<TenantBillMonthly> findByBillMonthlyId(Id billMonthlyId) {
     return repository.findByBillMonthlyId(billMonthlyId.value()).map(mapper::toDomain);
   }
+
+  @Override
+  public Flux<TenantBillMonthly> findByTenantId(Id tenantId) {
+    return repository.findByTenantId(tenantId.value()).map(mapper::toDomain);
+  }
 }
