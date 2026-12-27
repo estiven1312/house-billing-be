@@ -79,8 +79,10 @@ Note on size: for a few hundred bills one run takes seconds; partitions mainly b
 
 **Locking: ShedLock (L2)** — user, 2026-12-26: "shedlock use". ShedLock 7.13.0 with `shedlock-provider-mongo-reactivestreams` (`ReactiveStreamsMongoLockProvider.create(db, true)`, database clock), one lock per partition and month (`billing-period-<yyyy-MM>-p<i>`), taken in the reactive pipeline with `Mono.usingWhen` and released when the work completes; its blocking `lock()` call runs on `boundedElastic`. **Not** `@SchedulerLock` (released when a `Mono`-returning method returns, before the work). Rejected: L4 own lease lock (more own code), L5 JobRunr (a whole job framework), L6/L7 (operational rules), L1 (unsafe with `Mono`).
 
-Still open (questions 1–2): number of partitions and catch-up runs; the proposal's defaults (N = 8 stored on the bill, hourly catch-up on days 1–2) apply unless changed.
+**Partitions and catch-up (questions 1-2):** K1 with N = 8, the partition stored and indexed on the bill, and an hourly catch-up run on days 1-2. Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
 
 ## Consequences
 
-To fill once decided.
+- New dependency on ShedLock and a lock collection in MongoDB.
+- Bills gain a stored `partition`; existing bills get it through a Flamingock change. Changing N later means recomputing it.
+- A run can be repeated safely: it creates only the missing periods and tenant rows.

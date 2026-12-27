@@ -134,11 +134,23 @@ The capabilities endpoint (`GET /api/v1/me/capabilities`, feature 20) also lists
 
 ## Decision
 
-Pending. It is the user's decision, and nothing is to be built yet.
+Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
+
+**Option A:** automatic email and the WhatsApp link first, automatic WhatsApp later. The answers below were relayed by the frontend session, which reports that the user answered "yes" to them:
+
+1. Option A is enough for the first delivery.
+2. "A unique day" is that day of every month.
+3. Repeat inside a range: every day, every 2 days or weekly.
+4. `AMOUNT_READY` and `READING_CORRECTED` exist, and the admin can turn them off.
+5. Email is on by default; WhatsApp only after the tenant accepts it.
+6. The owner of the Meta account is decided later, with automatic WhatsApp.
+7. Deactivated tenants still get reminders about unpaid bills.
+
+Added here: the idempotency key also carries the **channel** and the **tenant bill**. With (tenant, alert, date) alone, the second channel or the second bill of the same day would be taken for a duplicate.
 
 ## Consequences
 
-To be written when decided. Expected work:
+Expected work:
 - feature 20 (flags) and feature 6 (email adapter) first;
 - then alert definitions, the daily job, idempotency, the delivery log and preferences;
 - then the automatic WhatsApp adapter.

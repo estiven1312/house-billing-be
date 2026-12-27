@@ -16,7 +16,7 @@ sequenceDiagram
     participant CU as CurrentUserPort
     participant TB as TenantBillMonthlyPort
     participant T as TenantPort
-    participant FS as FileStoragePort (GridFS)
+    participant FS as FileStoragePort
 
     C->>H: POST .../payment [file]
     H->>H: read "file" part (max 10 MB), PaymentProof.of (type from bytes)
@@ -26,11 +26,14 @@ sequenceDiagram
     UC->>T: findById(bill.tenantId)
     Note over UC: tenant.userId must be the current user, else 404
     opt proof sent
-        UC->>FS: store(file)
+        UC->>FS: store(file, property + uploader)
         FS-->>UC: fileId
     end
     UC->>UC: bill.markAsPaid(now, fileId or none)
     UC->>TB: save(bill)
+    opt a previous proof was replaced
+        UC->>FS: markDeleted(old fileId)
+    end
     H-->>C: 200 {tenantBillMonthlyId, paid, paidAt, hasProof}
 ```
 
@@ -38,7 +41,7 @@ Rules:
 
 - The proof must be a PDF, PNG or JPEG, detected from the first bytes of the file (`%PDF`, `\x89PNG`, `\xFF\xD8\xFF`), never from its name or declared type, and at most 10 MB. An empty file, another type or a larger file → 400, nothing is stored and the use case is not called.
 - A multipart body without a `file` part, or no body at all, marks the month paid without a proof.
-- Marking again with a new proof links the new file and updates `paidAt`. Marking again without a file updates `paidAt` and keeps the linked proof. A replaced file is never erased (soft-delete rule, backlog feature 14).
+- Marking again with a new proof links the new file and updates `paidAt`. Marking again without a file updates `paidAt` and keeps the linked proof. A replaced file is never erased: once the payment is saved, the old one is marked deleted with who replaced it and when. A proof stored before `stored_files` existed is kept too, without that mark.
 - A tenant bill that does not exist, or that belongs to another user, answers the same 404 `Tenant bill not found`, so ids of other tenants cannot be probed. Ownership is checked before the file is stored.
 - There is no restriction by billing period status: tenants pay after the split is calculated, often after the period is completed.
 
@@ -54,7 +57,7 @@ sequenceDiagram
     participant TB as TenantBillMonthlyPort
     participant T as TenantPort
     participant P as PropertyPort
-    participant FS as FileStoragePort (GridFS)
+    participant FS as FileStoragePort
 
     C->>H: GET .../payment-proof
     H->>UC: execute(id)
@@ -76,7 +79,7 @@ sequenceDiagram
 ## Storage
 
 - `tenant_monthly_bills` gains `paymentStatus` (`NOT_PAYED` / `PAYED`, stored by name), `paidAt` (date) and the existing `paymentBillFileId`. Documents stored before this change have no payment fields and read back as not paid; no migration is needed.
-- Files live in MongoDB GridFS, bucket `files` (`files.files` + `files.chunks`, `spring.data.mongodb.gridfs.bucket`); the content type is in `metadata._contentType`. This is a temporary choice behind `FileStoragePort`: backlog feature 17 decides between GridFS and an object bucket, and only the adapter would change.
+- Files go through `FileStoragePort`: metadata in `stored_files`, bytes in GridFS or an S3-compatible bucket. See [file-storage.md](file-storage.md).
 - Multipart limits (`spring.webflux.multipart`): `max-disk-usage-per-part: 11MB`, `max-parts: 4`; a request over them → 400 `The request is too large`.
 
 ## Errors
@@ -92,5 +95,5 @@ sequenceDiagram
 
 ## Limitations
 
-- If saving the bill fails after the file was stored, the file stays in GridFS without a link (no cleanup yet).
+- If saving the bill fails after the file was stored, the file stays in storage without a link (no cleanup yet).
 - Access is checked in the use cases; method-level permissions (ADR 0007) are not implemented yet.

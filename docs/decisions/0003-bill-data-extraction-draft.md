@@ -88,8 +88,18 @@ G2 (Document AI Custom Extractor) behind `BillDataExtractorPort` — or L1 if yo
 
 ## Decision
 
-Pending.
+Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
+
+1. **Extractor: still open, the user's choice.** It needs a paid account and sends invoices with personal data (holder name, address) to a third party. Feature 8 ships without it (`MANUAL`). Whatever is chosen sits behind `BillDataExtractorPort` and is tried first on real invoices without personal data.
+2. **Processing: A0 + A1.** Bounded wait, then background in the same process, with recovery of stuck extractions. No broker (ADR 0002 is postponed).
+3. **File storage: superseded by [ADR 0009](0009-file-storage-draft.md)** (Cloudflare R2 behind `FileStoragePort`).
+4. **State model: M2.** A separate `BillExtraction` document; the monthly bill only receives the values.
+5. **Values are filled in automatically and stay editable** until the period is COMPLETED, with a confidence level when they were read.
+6. **Price per unit** is the rate entered or printed on the invoice, never computed.
+7. **Files:** PDF, JPEG or PNG, up to 10 MB.
 
 ## Consequences
 
-To fill once decided.
+- Feature 8 can be built now; feature 9 waits for the extractor choice.
+- One more collection, `bill_extractions`, and one more port.
+- Work in flight is lost on a restart until recovery picks it up.

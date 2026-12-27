@@ -26,7 +26,8 @@ sequenceDiagram
 
     S->>UC: executeForAllBills()
     UC->>UC: period = YearMonth.now(clock) — once for the whole run
-    UC->>B: findAll()
+    UC->>B: findAllNotDeleted()
+    Note over UC: bills of an inactive or deleted property are skipped
     loop each bill (one at a time, concatMap)
         UC->>BM: findByBillIdAndBillingPeriod(bill, period)
         alt period already exists
@@ -45,10 +46,11 @@ sequenceDiagram
     UC-->>S: Flux of opened or existing periods (count is logged)
 ```
 
-A single bill can also be opened with `execute(new StartNewBillingPeriodCommand(billId))`; an unknown bill gives `IllegalArgumentException("Bill not found")`.
+A single bill can also be opened with `execute(new StartNewBillingPeriodCommand(billId))`; an unknown or deleted bill gives `IllegalArgumentException("Bill not found")`.
 
 ## Rules
 
+- **Deleted templates and closed properties:** no period is opened for a soft-deleted bill template, nor for a bill of an inactive or deleted property. Periods already open do not change.
 - **Idempotent:** running twice in the same month returns the existing period instead of creating a duplicate. The unique index on `(billId, billingPeriod)` (Flamingock change `_0003__CreateBillingIndexes`) stops concurrent runs too: the losing save fails with `BillingPeriodAlreadyExistsException`, and that bill is logged and skipped.
 - **One row per tenant:** the unique index on `(billMonthlyId, tenantId)` rejects a second `TenantBillMonthly` for the same tenant and period (`TenantBillAlreadyExistsException`).
 - **Previous reading:** copied from the previous period's current reading (`currentMonthMeasure`) with `previousReadingSource = PREVIOUS_PERIOD`. On the 1st that reading is usually not sent yet, so the copy is often 0; it keeps following the previous period when the tenant sends or corrects it (BUG-002, see [tenant-reading.md](tenant-reading.md)). New tenants or a first period start at 0 with `previousReadingSource = OPENING`, which never follows another period.

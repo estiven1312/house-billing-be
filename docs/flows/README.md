@@ -11,7 +11,8 @@ How the main request flows of `house_bills_be` work, end to end. Keep these docu
 | Tenant marks a month paid (optional proof), payment proof download | [tenant-payment.md](tenant-payment.md) | working (endpoints + MongoDB GridFS) |
 | Tenant sends the meter reading of an open period; the next period follows it (BUG-002) | [tenant-reading.md](tenant-reading.md) | working (endpoint + MongoDB) |
 | Tenant downloads their own monthly bills as CSV | [tenant-history.md](tenant-history.md) | working (endpoint + MongoDB) |
-| Admin creates, lists, reads and edits bill templates; edits optionally applied to open periods | [bill-template.md](bill-template.md) | working (endpoints + MongoDB) |
+| Uploaded files: metadata in MongoDB, bytes in GridFS or an S3-compatible bucket (Cloudflare R2) | [file-storage.md](file-storage.md) | working |
+| Admin creates, lists, reads, edits and soft-deletes bill templates; edits optionally applied to open periods | [bill-template.md](bill-template.md) | working (endpoints + MongoDB) |
 | Admin registers, lists, reads and edits the tenants of a property; each registration creates a TENANT account with a one-time password | [tenant-registration.md](tenant-registration.md) | working (endpoints + MongoDB) |
 | Admin creates, lists, reads, edits, deactivates and soft-deletes properties | [property-management.md](property-management.md) | working (endpoints + MongoDB) |
 | Bill upload and data extraction | — | planned: `odd/tasks/bill-extraction.md`, ADR 0003 (draft) |

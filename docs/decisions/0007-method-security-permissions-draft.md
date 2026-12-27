@@ -48,8 +48,22 @@
 
 ## Decision
 
-Pending.
+Decided on 2026-12-26 by Claude on the user's instruction ("what happen here, let me know and decide now"). Stays a draft until the user has seen the adversarial review and accepts it.
+
+**P3: `@PreAuthorize` on the application services with an `@access` permission bean**; URL rules only separate public from authenticated paths.
+
+1. Permissions are computed from the role on each request, not stored in the JWT, so a change of permissions applies without a new login.
+2. `PLATFORM_ADMIN` reads every account, property and bill. It changes nothing except: creating admins (`user:create-admin`), resetting passwords (`user:password-reset`, `credentials:send`) and setting feature flags (`feature-flag:manage`). These are the only exceptions to feature 5 AC2.
+3. The first `PLATFORM_ADMIN` comes from configuration, like the bootstrap admin.
+4. `ADMIN` stays the name of the property admin's role.
+5. Someone else's data keeps answering 404, not 403, so ids cannot be probed. The ownership check therefore stays able to answer "not found"; `@PreAuthorize` alone would answer 403.
+
+To verify before building: an `@access` bean returning `Mono<Boolean>` inside `@PreAuthorize` on Spring Security 7. If it does not work, ownership stays in the finder components and `@PreAuthorize` only checks authorities.
+
+Rejected: P1 (cannot express ownership), P2 (handlers only see `ServerRequest`), P4 (not the annotations the user asked for).
 
 ## Consequences
 
-To fill once decided.
+- The application layer depends on `org.springframework.security.access.prepost` only; the ArchUnit rule allows exactly that package.
+- A property admin can no longer create admins, which closes the gap described above.
+- The scheduler has no logged-in user, so the use cases it calls must not require a permission.
