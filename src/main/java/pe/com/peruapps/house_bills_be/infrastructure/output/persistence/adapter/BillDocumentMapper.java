@@ -20,7 +20,9 @@ public class BillDocumentMapper {
         bill.getName(),
         bill.getDescription(),
         new BillDocument.Type(type.label(), type.description(), type.unit()),
-        bill.getStructureOfItems().stream().map(this::toDocument).toList());
+        bill.getStructureOfItems().stream().map(this::toDocument).toList(),
+        bill.getDeletedAt().orElse(null),
+        bill.getDeletedBy().map(Id::value).orElse(null));
   }
 
   public Bill toDomain(BillDocument document) {
@@ -31,7 +33,9 @@ public class BillDocumentMapper {
         document.name(),
         document.description(),
         new BillType(type.label(), type.description(), type.unit()),
-        document.items().stream().map(this::toDomain).toList());
+        document.items().stream().map(this::toDomain).toList(),
+        document.deletedAt(),
+        document.deletedBy() == null ? null : new Id(document.deletedBy()));
   }
 
   private BillDocument.Item toDocument(BillItem item) {

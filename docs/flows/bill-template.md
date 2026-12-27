@@ -2,7 +2,7 @@
 
 Status: working (endpoints + MongoDB). Backlog feature 7 (`docs/backlog/features/007-bill-template-api.md`).
 
-A property admin creates, lists, reads and edits the bill templates of the properties they administer. A template has a type (what is measured and its unit) and items that say how each part of the invoice is split among tenants. Every billing period copies the template's items when it opens.
+A property admin creates, lists, reads, edits and deletes the bill templates of the properties they administer. A template has a type (what is measured and its unit) and items that say how each part of the invoice is split among tenants. Every billing period copies the template's items when it opens.
 
 ## Endpoints
 
@@ -11,9 +11,10 @@ All require role `ADMIN` and a property the user administers.
 | Method | Path | Result |
 |--------|------|--------|
 | POST | `/api/v1/properties/{propertyId}/bills` | 201, `Location` points to the template |
-| GET | `/api/v1/properties/{propertyId}/bills` | 200, the property's templates |
-| GET | `/api/v1/properties/{propertyId}/bills/{billId}` | 200, one template |
+| GET | `/api/v1/properties/{propertyId}/bills` | 200, the property's templates; deleted ones only with `?includeDeleted=true` |
+| GET | `/api/v1/properties/{propertyId}/bills/{billId}` | 200, one template, also when deleted (`deleted: true`) |
 | PUT | `/api/v1/properties/{propertyId}/bills/{billId}` | 200, the edited template and `updatedPeriods` |
+| DELETE | `/api/v1/properties/{propertyId}/bills/{billId}` | 204, the template is soft-deleted (feature 14) |
 
 Request body:
 
@@ -63,8 +64,29 @@ sequenceDiagram
     H-->>C: 200
 ```
 
+## Delete a template
+
+```mermaid
+sequenceDiagram
+    participant C as Client
+    participant H as BillTemplateHandler
+    participant UC as DeleteBillUseCase
+    participant AP as AdministeredPropertyFinder
+    participant B as BillPort
+
+    C->>H: DELETE .../bills/{billId}
+    H->>UC: execute(propertyId, billId)
+    UC->>AP: find(propertyId, current user), else 404
+    UC->>B: findById(billId), must belong to the property, else 404
+    UC->>UC: bill.delete(by, at), already deleted: 404
+    UC->>B: save(bill)
+    H-->>C: 204
+```
+
 ## Rules
 
+- **Delete:** the template is kept with who deleted it and when. It leaves the default list, stays readable by id, and cannot be edited or deleted again (404). Its billing periods do not change: open ones stay open until they are split, and no new period is opened.
+- **Queries that include deleted templates:** read by id, the list with `includeDeleted=true`, and the open periods reported when a tenant is registered. The default list, edits, deletes and the monthly run leave them out.
 - **Fee amount:** a FIXED item needs an amount greater than 0. A VARIABLE item accepts 0 or no amount (stored as 0), meaning pending: the amount comes from each month's invoice (features 8 and 9).
 - **Pending items block the split:** `CalculatorTeenantBillService` rejects a period whose VARIABLE items are still at 0 with `PendingVariableItemsException`, naming them, before anything is calculated. The split endpoint is feature 23.
 - **Required:** name, description, type label, type description, type unit, and at least one item with a label, a charge type and a fee mode.
@@ -82,9 +104,10 @@ sequenceDiagram
 | 401 | no or invalid token | `Authentication required` |
 | 403 | role is not `ADMIN` | `Access denied` |
 | 404 | property missing or not administered | `Property not found` |
-| 404 | template missing or of another property | `Bill not found` |
+| 400 | `includeDeleted` is not `true` or `false` | `Invalid request` |
+| 404 | template missing, of another property, or already deleted (edit and delete) | `Bill not found` |
 
 ## Known limitations
 
 - Applying an edit saves the template, then each open period and its tenant bills one after another, without a transaction. If a save fails midway, some open periods keep the old items; repeating the edit with `applyToOpenPeriods` completes it.
-- Deleting templates is out of scope.
+- An edit and a delete sent at the same moment are last-write-wins, so the edit can bring the template back; delete it again.

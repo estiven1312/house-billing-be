@@ -27,17 +27,16 @@ public class BillPersistenceAdapter implements BillPort {
   }
 
   @Override
-  public Mono<Void> deleteById(Id id) {
-    return repository.deleteById(id.value());
+  public Flux<Bill> searchByPropertyId(Id propertyId, boolean includeDeleted) {
+    var documents =
+        includeDeleted
+            ? repository.findByPropertyId(propertyId.value())
+            : repository.findByPropertyIdAndDeletedAtIsNull(propertyId.value());
+    return documents.map(mapper::toDomain);
   }
 
   @Override
-  public Flux<Bill> searchByPropertyId(Id propertyId) {
-    return repository.findByPropertyId(propertyId.value()).map(mapper::toDomain);
-  }
-
-  @Override
-  public Flux<Bill> findAll() {
-    return repository.findAll().map(mapper::toDomain);
+  public Flux<Bill> findAllNotDeleted() {
+    return repository.findByDeletedAtIsNull().map(mapper::toDomain);
   }
 }

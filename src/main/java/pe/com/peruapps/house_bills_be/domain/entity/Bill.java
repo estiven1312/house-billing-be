@@ -1,15 +1,23 @@
 package pe.com.peruapps.house_bills_be.domain.entity;
 
-import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
+import lombok.AccessLevel;
 import lombok.Getter;
+import pe.com.peruapps.house_bills_be.domain.exception.BillNotFoundException;
+import pe.com.peruapps.house_bills_be.domain.exception.InvalidBillException;
 
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
+/**
+ * A bill template of a property. Deleting it keeps the record (soft delete) with who deleted it
+ * and when; no new billing period is opened for a deleted template.
+ */
 @Getter
 public class Bill {
   private Id id;
@@ -19,16 +27,26 @@ public class Bill {
   private BillType type;
   private List<BillItem> structureOfItems;
 
+  @Getter(AccessLevel.NONE)
+  private Instant deletedAt;
+
+  @Getter(AccessLevel.NONE)
+  private Id deletedBy;
+
   private Bill(
       Id id,
       Id propertyId,
       String name,
       String description,
       BillType type,
-      List<BillItem> structureOfItems) {
+      List<BillItem> structureOfItems,
+      Instant deletedAt,
+      Id deletedBy) {
     this.id = Objects.requireNonNull(id, "Id cannot be null");
     this.propertyId = Objects.requireNonNull(propertyId, "PropertyId cannot be null");
     apply(name, description, type, structureOfItems);
+    this.deletedAt = deletedAt;
+    this.deletedBy = deletedBy;
   }
 
   public static Bill create(
@@ -37,17 +55,41 @@ public class Bill {
       String description,
       BillType type,
       List<BillItem> structureOfItems) {
-    return new Bill(Id.generate(), propertyId, name, description, type, structureOfItems);
+    return new Bill(
+        Id.generate(), propertyId, name, description, type, structureOfItems, null, null);
   }
 
+  /** {@code deletedAt} and {@code deletedBy} are null for a template that was never deleted. */
   public static Bill reconstitute(
       Id id,
       Id propertyId,
       String name,
       String description,
       BillType type,
-      List<BillItem> structureOfItems) {
-    return new Bill(id, propertyId, name, description, type, structureOfItems);
+      List<BillItem> structureOfItems,
+      Instant deletedAt,
+      Id deletedBy) {
+    return new Bill(
+        id, propertyId, name, description, type, structureOfItems, deletedAt, deletedBy);
+  }
+
+  /** Soft delete: the template stays readable; deleting it again finds nothing to delete. */
+  public void delete(Id by, Instant at) {
+    if (isDeleted()) throw new BillNotFoundException();
+    this.deletedBy = Objects.requireNonNull(by, "by must not be null");
+    this.deletedAt = Objects.requireNonNull(at, "at must not be null");
+  }
+
+  public boolean isDeleted() {
+    return deletedAt != null;
+  }
+
+  public Optional<Instant> getDeletedAt() {
+    return Optional.ofNullable(deletedAt);
+  }
+
+  public Optional<Id> getDeletedBy() {
+    return Optional.ofNullable(deletedBy);
   }
 
   /**

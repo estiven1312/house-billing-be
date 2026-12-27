@@ -109,12 +109,4 @@ class BillMonthlyPersistenceAdapterTest {
         .verifyComplete();
   }
 
-  @Test
-  void deleteByIdDeletesTheDocument() {
-    // given
-    when(repository.deleteById("bm-1")).thenReturn(Mono.empty());
-
-    // when / then
-    StepVerifier.create(adapter().deleteById(new Id("bm-1"))).verifyComplete();
-  }
 }

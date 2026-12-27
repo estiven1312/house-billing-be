@@ -6,5 +6,11 @@ import reactor.core.publisher.Flux;
 
 public interface ReactiveBillRepository extends ReactiveMongoRepository<BillDocument, String> {
 
+  /** Every template of the property, soft-deleted ones included. */
   Flux<BillDocument> findByPropertyId(String propertyId);
+
+  /** Also matches documents stored before the field existed. */
+  Flux<BillDocument> findByPropertyIdAndDeletedAtIsNull(String propertyId);
+
+  Flux<BillDocument> findByDeletedAtIsNull();
 }

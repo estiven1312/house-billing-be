@@ -10,7 +10,10 @@ import pe.com.peruapps.house_bills_be.domain.port.CurrentUserPort;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import reactor.core.publisher.Mono;
 
-/** A template is found only through a property the current admin administers. */
+/**
+ * A template is found only through a property the current admin administers, also when it is
+ * soft-deleted (its history is readable).
+ */
 @Service
 @RequiredArgsConstructor
 public class GetBillUseCaseImpl implements GetBillUseCase {

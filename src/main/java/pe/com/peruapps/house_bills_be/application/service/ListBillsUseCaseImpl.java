@@ -18,10 +18,10 @@ public class ListBillsUseCaseImpl implements ListBillsUseCase {
   private final BillPort billPort;
 
   @Override
-  public Flux<Bill> execute(Id propertyId) {
+  public Flux<Bill> execute(Id propertyId, boolean includeDeleted) {
     return currentUserPort
         .getFromContext()
         .flatMap(user -> administeredPropertyFinder.find(propertyId, user.getId()))
-        .flatMapMany(property -> billPort.searchByPropertyId(property.getId()));
+        .flatMapMany(property -> billPort.searchByPropertyId(property.getId(), includeDeleted));
   }
 }

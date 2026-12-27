@@ -9,7 +9,10 @@ import pe.com.peruapps.house_bills_be.domain.port.BillPort;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import reactor.core.publisher.Flux;
 
-/** The billing periods of a property that are not COMPLETED yet. */
+/**
+ * The billing periods of a property that are not COMPLETED yet. A period stays open when its bill
+ * template is deleted.
+ */
 @Component
 @RequiredArgsConstructor
 public class OpenPeriodsFinder {
@@ -19,7 +22,7 @@ public class OpenPeriodsFinder {
 
   public Flux<OpenPeriod> find(Id propertyId) {
     return billPort
-        .searchByPropertyId(propertyId)
+        .searchByPropertyId(propertyId, true)
         .concatMap(
             bill ->
                 billMonthlyPort

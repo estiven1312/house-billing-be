@@ -58,7 +58,7 @@ class BillDocumentMapperTest {
             "bill-1", "property-1", "Gas", "Monthly gas",
             new pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.BillDocument.Type("Gas", "Gas service", "m3"),
             List.of(new pe.com.peruapps.house_bills_be.infrastructure.output.persistence.model.BillDocument.Item(
-                "item-1", "", "Maintenance", "PER_TEENANT", "FIXED", new BigDecimal("15"))));
+                "item-1", "", "Maintenance", "PER_TEENANT", "FIXED", new BigDecimal("15"))), null, null);
 
     // when
     var restored = mapper.toDomain(document);

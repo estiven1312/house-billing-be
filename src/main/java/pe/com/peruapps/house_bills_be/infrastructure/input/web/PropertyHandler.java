@@ -26,6 +26,7 @@ import reactor.core.publisher.Mono;
 public class PropertyHandler {
 
   private final RequestValidator requestValidator;
+  private final QueryParameters queryParameters;
   private final CreatePropertyUseCase createPropertyUseCase;
   private final SearchPropertyUseCase searchPropertyUseCase;
   private final GetPropertyUseCase getPropertyUseCase;
@@ -51,8 +52,8 @@ public class PropertyHandler {
             () ->
                 new SearchPropertyQuery(
                     request.queryParam("search").orElse(""),
-                    booleanParam(request, "active", true),
-                    booleanParam(request, "includeDeleted", false)))
+                    queryParameters.booleanOf(request, "active", true),
+                    queryParameters.booleanOf(request, "includeDeleted", false)))
         .flatMap(
             query ->
                 searchPropertyUseCase.search(query).map(this::toResponse).collectList())
@@ -85,19 +86,6 @@ public class PropertyHandler {
     return deletePropertyUseCase
         .execute(propertyId(request))
         .then(ServerResponse.noContent().build());
-  }
-
-  /** Only {@code true} or {@code false}; anything else is a malformed request (400). */
-  private boolean booleanParam(ServerRequest request, String name, boolean defaultValue) {
-    return request
-        .queryParam(name)
-        .map(
-            value -> {
-              if (value.equalsIgnoreCase("true")) return true;
-              if (value.equalsIgnoreCase("false")) return false;
-              throw new IllegalArgumentException(name + " must be true or false");
-            })
-        .orElse(defaultValue);
   }
 
   private Mono<ServerResponse> ok(Property property) {

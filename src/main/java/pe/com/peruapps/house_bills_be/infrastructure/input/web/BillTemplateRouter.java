@@ -20,6 +20,7 @@ public class BillTemplateRouter {
         .GET(BILLS_PATH, billTemplateHandler::list)
         .GET(BILL_PATH, billTemplateHandler::get)
         .PUT(BILL_PATH, billTemplateHandler::update)
+        .DELETE(BILL_PATH, billTemplateHandler::delete)
         .onError(Throwable.class, errorResponseMapper::toResponse)
         .build();
   }

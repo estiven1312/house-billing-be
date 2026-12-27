@@ -49,6 +49,7 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
     YearMonth period = currentPeriod();
     return billPort
         .findById(command.billId())
+        .filter(bill -> !bill.isDeleted())
         .switchIfEmpty(Mono.error(new IllegalArgumentException("Bill not found")))
         .flatMap(bill -> openPeriod(bill, period));
   }
@@ -57,7 +58,7 @@ public class StartNewBillingPeriodUseCaseImpl implements StartNewBillingPeriodUs
   public Flux<BillMonthly> executeForAllBills() {
     YearMonth period = currentPeriod(); // same period for every bill, even if the run crosses midnight
     return billPort
-        .findAll()
+        .findAllNotDeleted()
         .filterWhen(this::isPropertyOpenForBilling)
         .concatMap(
             bill ->

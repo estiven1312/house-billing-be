@@ -30,7 +30,7 @@ class DeletedPropertyRegressionTest {
     when(u.getId()).thenReturn(admin);
     when(cu.getFromContext()).thenReturn(Mono.just(u));
     var uc = new ListBillsUseCaseImpl(cu, new AdministeredPropertyFinder(pp), mock(BillPort.class));
-    StepVerifier.create(uc.execute(new Id("p"))).expectError(PropertyNotFoundException.class).verify();
+    StepVerifier.create(uc.execute(new Id("p"), false)).expectError(PropertyNotFoundException.class).verify();
   }
 
   @Test

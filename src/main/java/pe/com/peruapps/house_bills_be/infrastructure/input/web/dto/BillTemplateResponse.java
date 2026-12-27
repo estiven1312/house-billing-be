@@ -9,7 +9,8 @@ public record BillTemplateResponse(
     String description,
     Type type,
     List<Item> items,
-    List<UpdatedPeriod> updatedPeriods) {
+    List<UpdatedPeriod> updatedPeriods,
+    boolean deleted) {
 
   public record Type(String label, String description, String unit) {}
 

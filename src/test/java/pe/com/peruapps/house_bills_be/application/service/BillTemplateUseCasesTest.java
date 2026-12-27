@@ -142,10 +142,10 @@ class BillTemplateUseCasesTest {
   @Test
   void anAdminListsTheTemplatesOfTheirProperty() {
     // given
-    when(billPort.searchByPropertyId(PaymentFixtures.PROPERTY_ID)).thenReturn(Flux.just(bill));
+    when(billPort.searchByPropertyId(PaymentFixtures.PROPERTY_ID, false)).thenReturn(Flux.just(bill));
 
     // when / then
-    StepVerifier.create(new ListBillsUseCaseImpl(currentUserPort, finder, billPort).execute(PaymentFixtures.PROPERTY_ID))
+    StepVerifier.create(new ListBillsUseCaseImpl(currentUserPort, finder, billPort).execute(PaymentFixtures.PROPERTY_ID, false))
         .expectNext(bill)
         .verifyComplete();
   }
