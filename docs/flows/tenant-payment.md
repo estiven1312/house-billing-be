@@ -41,7 +41,7 @@ Rules:
 
 - The proof must be a PDF, PNG or JPEG, detected from the first bytes of the file (`%PDF`, `\x89PNG`, `\xFF\xD8\xFF`), never from its name or declared type, and at most 10 MB. An empty file, another type or a larger file → 400, nothing is stored and the use case is not called.
 - A multipart body without a `file` part, or no body at all, marks the month paid without a proof.
-- Marking again with a new proof links the new file and updates `paidAt`. Marking again without a file updates `paidAt` and keeps the linked proof. A replaced file is never erased: once the payment is saved, the old one is marked deleted with who replaced it and when.
+- Marking again with a new proof links the new file and updates `paidAt`. Marking again without a file updates `paidAt` and keeps the linked proof. A replaced file is never erased: once the payment is saved, the old one is marked deleted with who replaced it and when. A proof stored before `stored_files` existed is kept too, without that mark.
 - A tenant bill that does not exist, or that belongs to another user, answers the same 404 `Tenant bill not found`, so ids of other tenants cannot be probed. Ownership is checked before the file is stored.
 - There is no restriction by billing period status: tenants pay after the split is calculated, often after the period is completed.
 
