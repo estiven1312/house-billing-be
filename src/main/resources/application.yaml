@@ -20,6 +20,17 @@ spring:
       # Uploaded files (payment proofs) live in the files.files / files.chunks collections.
       gridfs:
         bucket: files
+# Uploaded files (ADR 0009): metadata in stored_files, bytes in the provider below.
+storage:
+  # gridfs (no account needed) or s3 (Cloudflare R2 or any S3-compatible bucket).
+  provider: ${STORAGE_PROVIDER:gridfs}
+  s3:
+    # R2: https://<account-id>.r2.cloudflarestorage.com, region auto.
+    endpoint: ${STORAGE_S3_ENDPOINT:}
+    region: ${STORAGE_S3_REGION:auto}
+    bucket: ${STORAGE_S3_BUCKET:}
+    access-key-id: ${STORAGE_S3_ACCESS_KEY_ID:}
+    secret-access-key: ${STORAGE_S3_SECRET_ACCESS_KEY:}
 billing:
   # Business time zone: decides which month "now" is.
   zone: America/Lima

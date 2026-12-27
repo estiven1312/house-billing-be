@@ -28,9 +28,9 @@ R2 facts checked on 2026-12-26: [pricing](https://developers.cloudflare.com/r2/p
 **Cloudflare R2, reached through the S3 API** (user's choice), with these rules:
 
 1. The domain and the use cases only know `FileStoragePort`. Nothing outside `infrastructure/output/storage` names R2, S3 or GridFS.
-2. The adapter speaks plain S3 and gets endpoint, region, bucket and keys from configuration. Moving to AWS S3 or MinIO is a configuration change; another kind of provider is one new class.
+2. The adapter speaks plain S3 and gets endpoint, region, bucket and keys from configuration. Moving to AWS S3 or MinIO means copying the objects and changing configuration; another kind of provider is one new class.
 3. File metadata (name, type, size, property, uploader, dates) lives in MongoDB, in `stored_files`. The bucket only holds bytes under a random key, so no personal data is in object names.
-4. Each metadata document names the store that holds the bytes. After a change of provider, old files are still read from where they are; nothing has to be copied first.
+4. Each metadata document names the store that holds the bytes. After a change between GridFS and S3, old files are still read from where they are. Two S3-compatible buckets share the name `S3`, so moving between them needs a copy.
 5. GridFS stays as the default store, for local development and for proofs already stored.
 6. Bytes go through the backend, not through pre-signed links, so every download passes the ownership check.
 7. R2 has no versioning, so an object is never overwritten or deleted: replacing a file writes a new one and marks the old one as deleted (feature 14).

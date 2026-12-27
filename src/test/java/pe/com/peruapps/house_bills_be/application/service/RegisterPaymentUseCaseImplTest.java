@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -27,6 +28,7 @@ import pe.com.peruapps.house_bills_be.domain.port.CurrentUserPort;
 import pe.com.peruapps.house_bills_be.domain.port.FileStoragePort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantBillMonthlyPort;
 import pe.com.peruapps.house_bills_be.domain.port.TenantPort;
+import pe.com.peruapps.house_bills_be.domain.vo.FileOrigin;
 import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import pe.com.peruapps.house_bills_be.domain.vo.StoredFile;
 import reactor.core.publisher.Mono;
@@ -54,12 +56,17 @@ class RegisterPaymentUseCaseImplTest {
             currentUserPort,
             new OwnedTenantBillFinder(tenantBillMonthlyPort, tenantPort),
             tenantBillMonthlyPort,
+            tenantPort,
             fileStoragePort,
             Clock.fixed(NOW, ZoneOffset.UTC));
     user = UserFixtures.tenant();
     tenant = PaymentFixtures.tenantOf(user.getId());
     bill = PaymentFixtures.billOf(tenant);
     when(currentUserPort.getFromContext()).thenReturn(Mono.just(user));
+  }
+
+  private FileOrigin origin() {
+    return new FileOrigin(tenant.getPropertyId(), user.getId());
   }
 
   private void givenTheStoredBill() {
@@ -71,7 +78,7 @@ class RegisterPaymentUseCaseImplTest {
   void theOwnerMarksTheMonthPaidWithAProof() {
     // given
     givenTheStoredBill();
-    when(fileStoragePort.store(any(StoredFile.class))).thenReturn(Mono.just("file-1"));
+    when(fileStoragePort.store(any(StoredFile.class), eq(origin()))).thenReturn(Mono.just("file-1"));
     when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
     var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
 
@@ -101,7 +108,7 @@ class RegisterPaymentUseCaseImplTest {
                     () -> assertTrue(saved.isPaid()),
                     () -> assertNull(saved.getPaymentBillFileId())))
         .verifyComplete();
-    verify(fileStoragePort, never()).store(any());
+    verify(fileStoragePort, never()).store(any(), any());
   }
 
   @Test
@@ -115,7 +122,7 @@ class RegisterPaymentUseCaseImplTest {
     StepVerifier.create(useCase.execute(command))
         .expectError(TenantBillNotFoundException.class)
         .verify();
-    verify(fileStoragePort, never()).store(any());
+    verify(fileStoragePort, never()).store(any(), any());
     verify(tenantBillMonthlyPort, never()).save(any());
   }
 
@@ -136,7 +143,7 @@ class RegisterPaymentUseCaseImplTest {
     // given
     givenTheStoredBill();
     bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), null);
-    when(fileStoragePort.store(any(StoredFile.class))).thenReturn(Mono.just("file-1"));
+    when(fileStoragePort.store(any(StoredFile.class), eq(origin()))).thenReturn(Mono.just("file-1"));
     when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
     var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
 
@@ -155,7 +162,8 @@ class RegisterPaymentUseCaseImplTest {
     // given
     givenTheStoredBill();
     bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), "old-file");
-    when(fileStoragePort.store(any(StoredFile.class))).thenReturn(Mono.just("new-file"));
+    when(fileStoragePort.store(any(StoredFile.class), eq(origin()))).thenReturn(Mono.just("new-file"));
+    when(fileStoragePort.markDeleted("old-file", user.getId(), NOW)).thenReturn(Mono.empty());
     when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
     var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
 
@@ -167,5 +175,50 @@ class RegisterPaymentUseCaseImplTest {
                     () -> assertEquals("new-file", saved.getPaymentBillFileId()),
                     () -> assertEquals(NOW, saved.getPaidAt())))
         .verifyComplete();
+  }
+
+  @Test
+  void aReplacedProofIsMarkedDeletedOnlyAfterThePaymentIsSaved() {
+    // given
+    givenTheStoredBill();
+    bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), "old-file");
+    when(fileStoragePort.store(any(StoredFile.class), eq(origin()))).thenReturn(Mono.just("new-file"));
+    when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.error(new IllegalStateException("not saved")));
+    var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
+
+    // when / then
+    StepVerifier.create(useCase.execute(command)).verifyError(IllegalStateException.class);
+    verify(fileStoragePort, never()).markDeleted(any(), any(), any());
+  }
+
+  @Test
+  void aSavedPaymentStandsEvenIfTheOldProofCannotBeMarkedDeleted() {
+    // given
+    givenTheStoredBill();
+    bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), "old-file");
+    when(fileStoragePort.store(any(StoredFile.class), eq(origin()))).thenReturn(Mono.just("new-file"));
+    when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
+    when(fileStoragePort.markDeleted("old-file", user.getId(), NOW))
+        .thenReturn(Mono.error(new IllegalStateException("mark failed")));
+    var command = new RegisterPaymentCommand(bill.getId(), Optional.of(PaymentFixtures.pdfProof()));
+
+    // when / then
+    StepVerifier.create(useCase.execute(command))
+        .assertNext(saved -> assertEquals("new-file", saved.getPaymentBillFileId()))
+        .verifyComplete();
+  }
+
+  @Test
+  void payingAgainWithoutAFileKeepsTheLinkedProof() {
+    // given
+    givenTheStoredBill();
+    bill.markAsPaid(Instant.parse("2027-01-01T00:00:00Z"), "old-file");
+    when(tenantBillMonthlyPort.save(bill)).thenReturn(Mono.just(bill));
+
+    // when / then
+    StepVerifier.create(useCase.execute(new RegisterPaymentCommand(bill.getId(), Optional.empty())))
+        .assertNext(saved -> assertEquals("old-file", saved.getPaymentBillFileId()))
+        .verifyComplete();
+    verify(fileStoragePort, never()).markDeleted(any(), any(), any());
   }
 }

@@ -10,18 +10,17 @@ import org.springframework.data.mongodb.core.query.Criteria;
 import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.gridfs.ReactiveGridFsOperations;
 import org.springframework.stereotype.Component;
-import pe.com.peruapps.house_bills_be.domain.port.FileStoragePort;
 import pe.com.peruapps.house_bills_be.domain.vo.StoredFile;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Files in MongoDB GridFS (bucket {@code spring.data.mongodb.gridfs.bucket}). Temporary choice
- * until backlog feature 17 decides between GridFS and a bucket; only this adapter would change.
+ * Bytes in MongoDB GridFS (bucket {@code spring.data.mongodb.gridfs.bucket}): the default store,
+ * which needs no cloud account.
  */
 @Component
 @RequiredArgsConstructor
-public class GridFsFileStorageAdapter implements FileStoragePort {
+public class GridFsContentStore implements FileContentStore {
 
   private static final String CONTENT_TYPE_KEY = "_contentType";
   private static final String UNKNOWN_TYPE = "application/octet-stream";
@@ -29,12 +28,22 @@ public class GridFsFileStorageAdapter implements FileStoragePort {
   private final ReactiveGridFsOperations gridFs;
 
   @Override
-  public Mono<String> store(StoredFile file) {
+  public FileStoreName name() {
+    return FileStoreName.GRIDFS;
+  }
+
+  @Override
+  public Mono<String> put(StoredFile file) {
     Flux<DataBuffer> content = Flux.just(DefaultDataBufferFactory.sharedInstance.wrap(file.content()));
     return gridFs.store(content, file.fileName(), file.contentType()).map(ObjectId::toHexString);
   }
 
   @Override
+  public Mono<byte[]> get(String key) {
+    return read(key).map(StoredFile::content);
+  }
+
+  /** The whole file: proofs stored before {@code stored_files} have their metadata only here. */
   public Mono<StoredFile> read(String fileId) {
     if (!ObjectId.isValid(fileId)) {
       return Mono.empty();
