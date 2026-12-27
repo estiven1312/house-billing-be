@@ -728,7 +728,9 @@ paths:
       tags: [Bill templates]
       summary: Bill templates of my property
       x-status: implemented
-      x-backlog: 7
+      x-backlog: 7, 14
+      parameters:
+        - $ref: '#/components/parameters/IncludeDeleted'
       responses:
         '200':
           description: Templates
@@ -737,6 +739,7 @@ paths:
               schema:
                 type: array
                 items: { $ref: '#/components/schemas/BillTemplate' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
     post:
       operationId: postPropertiesBills
@@ -766,7 +769,7 @@ paths:
     get:
       operationId: getPropertiesBillsById
       tags: [Bill templates]
-      summary: One bill template
+      summary: "One bill template (also when soft-deleted, with `deleted: true`)"
       x-status: implemented
       x-backlog: 7
       responses:
@@ -800,6 +803,18 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deletePropertiesBillsById
+      tags: [Bill templates]
+      summary: Delete a bill template (soft delete)
+      description: Keeps the template with who deleted it and when. It leaves the default list and cannot be edited or deleted again (404). Its billing periods do not change, and the monthly run opens no new period for it.
+      x-status: implemented
+      x-backlog: 14
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
 
   # ---------------------------------------------------------------- Billing periods (admin)
@@ -1739,9 +1754,10 @@ components:
 
     BillTemplate:
       type: object
-      required: [id, propertyId, name, description, type, items, updatedPeriods]
+      required: [id, propertyId, name, description, type, items, updatedPeriods, deleted]
       properties:
         id: { type: string }
+        deleted: { type: boolean, description: 'Soft-deleted: still readable, no longer editable' }
         propertyId: { type: string }
         name: { type: string }
         description: { type: string }

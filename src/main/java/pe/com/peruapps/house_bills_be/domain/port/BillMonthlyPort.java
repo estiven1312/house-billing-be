@@ -22,6 +22,5 @@ public interface BillMonthlyPort {
     /** Every billing period of a bill, oldest first. */
     Flux<BillMonthly> findByBillId(Id billId);
 
-    Mono<Void> deleteById(Id id);
     Flux<BillMonthly> search(YearMonth from, YearMonth to, PaymentStatus paymentStatus, BillStatus status);
 }

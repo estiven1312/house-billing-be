@@ -13,6 +13,7 @@ import pe.com.peruapps.house_bills_be.application.command.BillItemCommand;
 import pe.com.peruapps.house_bills_be.application.command.CreateBillCommand;
 import pe.com.peruapps.house_bills_be.application.command.UpdateBillCommand;
 import pe.com.peruapps.house_bills_be.application.use_case.CreateBillUseCase;
+import pe.com.peruapps.house_bills_be.application.use_case.DeleteBillUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.GetBillUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.ListBillsUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.UpdateBillUseCase;
@@ -29,10 +30,12 @@ import reactor.core.publisher.Mono;
 public class BillTemplateHandler {
 
   private final RequestValidator requestValidator;
+  private final QueryParameters queryParameters;
   private final CreateBillUseCase createBillUseCase;
   private final ListBillsUseCase listBillsUseCase;
   private final GetBillUseCase getBillUseCase;
   private final UpdateBillUseCase updateBillUseCase;
+  private final DeleteBillUseCase deleteBillUseCase;
 
   public Mono<ServerResponse> create(ServerRequest request) {
     var propertyId = propertyId(request);
@@ -53,8 +56,8 @@ public class BillTemplateHandler {
   }
 
   public Mono<ServerResponse> list(ServerRequest request) {
-    return listBillsUseCase
-        .execute(propertyId(request))
+    return Mono.fromCallable(() -> queryParameters.booleanOf(request, "includeDeleted", false))
+        .flatMapMany(includeDeleted -> listBillsUseCase.execute(propertyId(request), includeDeleted))
         .map(bill -> toResponse(bill, List.of()))
         .collectList()
         .flatMap(bills -> ServerResponse.ok().contentType(MediaType.APPLICATION_JSON).bodyValue(bills));
@@ -83,6 +86,12 @@ public class BillTemplateHandler {
                     Boolean.TRUE.equals(body.applyToOpenPeriods())))
         .flatMap(updateBillUseCase::execute)
         .flatMap(result -> ok(toResponse(result.bill(), result.updatedPeriods())));
+  }
+
+  public Mono<ServerResponse> delete(ServerRequest request) {
+    return deleteBillUseCase
+        .execute(propertyId(request), billId(request))
+        .then(ServerResponse.noContent().build());
   }
 
   private Mono<ServerResponse> ok(BillTemplateResponse body) {
@@ -140,6 +149,7 @@ public class BillTemplateHandler {
                 period ->
                     new BillTemplateResponse.UpdatedPeriod(
                         period.getId().value(), period.getBillingPeriod().toString()))
-            .toList());
+            .toList(),
+        bill.isDeleted());
   }
 }

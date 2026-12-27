@@ -93,7 +93,7 @@ class RegisterTenantUseCaseImplTest {
     when(currentUserPort.getFromContext()).thenReturn(Mono.just(admin));
     lenient().when(propertyPort.findById(tower.getId())).thenReturn(Mono.just(tower));
     lenient().when(tenantPort.findActiveByPropertyIdAndDocument(any(), any(), any())).thenReturn(Flux.empty());
-    lenient().when(billPort.searchByPropertyId(tower.getId())).thenReturn(Flux.empty());
+    lenient().when(billPort.searchByPropertyId(tower.getId(), true)).thenReturn(Flux.empty());
     lenient().when(passwordGeneratorPort.generate()).thenReturn(GENERATED_PASSWORD);
     lenient().when(passwordHasherPort.hash(GENERATED_PASSWORD)).thenReturn(Mono.just("hashed"));
     lenient().when(usernameAssigner.assign(any(), any(), any())).thenReturn(Mono.just("aperez-ab12"));
@@ -246,7 +246,7 @@ class RegisterTenantUseCaseImplTest {
     var closed = BillMonthly.create(electricity, YearMonth.of(2026, 11));
     closed.setConsumptionInBill(BigDecimal.ONE, BigDecimal.ONE);
     closed.markAsCompleted();
-    when(billPort.searchByPropertyId(tower.getId())).thenReturn(Flux.just(electricity));
+    when(billPort.searchByPropertyId(tower.getId(), true)).thenReturn(Flux.just(electricity));
     when(billMonthlyPort.findByBillId(electricity.getId())).thenReturn(Flux.just(closed, open));
 
     // when / then

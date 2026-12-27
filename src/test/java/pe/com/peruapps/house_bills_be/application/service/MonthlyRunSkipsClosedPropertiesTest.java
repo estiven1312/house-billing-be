@@ -61,7 +61,7 @@ class MonthlyRunSkipsClosedPropertiesTest {
     inactive.deactivate();
     var deleted = Property.create("Deleted", "St 2", "", ADMIN, null);
     deleted.delete(ADMIN, Instant.parse("2026-12-20T00:00:00Z"));
-    when(billPort.findAll()).thenReturn(Flux.just(billOf(inactive), billOf(deleted)));
+    when(billPort.findAllNotDeleted()).thenReturn(Flux.just(billOf(inactive), billOf(deleted)));
     when(propertyPort.findById(inactive.getId())).thenReturn(Mono.just(inactive));
     when(propertyPort.findById(deleted.getId())).thenReturn(Mono.just(deleted));
 
@@ -75,7 +75,7 @@ class MonthlyRunSkipsClosedPropertiesTest {
     // given
     var active = Property.create("Active", "St 3", "", ADMIN, null);
     var bill = billOf(active);
-    when(billPort.findAll()).thenReturn(Flux.just(bill));
+    when(billPort.findAllNotDeleted()).thenReturn(Flux.just(bill));
     when(propertyPort.findById(active.getId())).thenReturn(Mono.just(active));
     when(billMonthlyPort.findByBillIdAndBillingPeriod(any(), any(YearMonth.class))).thenReturn(Mono.empty());
     when(billMonthlyPort.save(any(BillMonthly.class))).thenAnswer(call -> Mono.just(call.getArgument(0)));

@@ -6,9 +6,13 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 public interface BillPort {
+    /** The template with that id, also when it is soft-deleted. */
     Mono<Bill> findById(Id id);
     Mono<Bill> save(Bill bill);
-    Mono<Void> deleteById(Id id);
-    Flux<Bill> searchByPropertyId(Id propertyId);
-    Flux<Bill> findAll();
+
+    /** The property's templates; soft-deleted ones only when {@code includeDeleted}. */
+    Flux<Bill> searchByPropertyId(Id propertyId, boolean includeDeleted);
+
+    /** The templates of every property that are not soft-deleted. */
+    Flux<Bill> findAllNotDeleted();
 }

@@ -31,6 +31,7 @@ import org.springframework.test.web.reactive.server.WebTestClient;
 import pe.com.peruapps.house_bills_be.application.command.CreateBillCommand;
 import pe.com.peruapps.house_bills_be.application.command.UpdateBillCommand;
 import pe.com.peruapps.house_bills_be.application.use_case.CreateBillUseCase;
+import pe.com.peruapps.house_bills_be.application.use_case.DeleteBillUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.GetBillUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.ListBillsUseCase;
 import pe.com.peruapps.house_bills_be.application.use_case.UpdateBillResult;
@@ -68,6 +69,7 @@ class BillTemplateApiTest {
   @MockitoBean private CreateBillUseCase createBillUseCase;
   @MockitoBean private ListBillsUseCase listBillsUseCase;
   @MockitoBean private GetBillUseCase getBillUseCase;
+  @MockitoBean private DeleteBillUseCase deleteBillUseCase;
   @MockitoBean private UpdateBillUseCase updateBillUseCase;
 
   private WebTestClient client;
@@ -159,7 +161,7 @@ class BillTemplateApiTest {
   @Test
   void aPropertyIDoNotAdministerAnswersNotFound() {
     // given
-    when(listBillsUseCase.execute(new Id("property-1"))).thenReturn(Flux.error(new PropertyNotFoundException()));
+    when(listBillsUseCase.execute(new Id("property-1"), false)).thenReturn(Flux.error(new PropertyNotFoundException()));
 
     // when / then
     client.get().uri(BILLS).header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
@@ -171,7 +173,7 @@ class BillTemplateApiTest {
   @Test
   void anAdminListsTheTemplates() {
     // given
-    when(listBillsUseCase.execute(new Id("property-1"))).thenReturn(Flux.just(bill));
+    when(listBillsUseCase.execute(new Id("property-1"), false)).thenReturn(Flux.just(bill));
 
     // when / then
     client.get().uri(BILLS).header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
@@ -248,5 +250,47 @@ class BillTemplateApiTest {
   void anAnonymousRequestIsRejected() {
     client.get().uri(BILLS).exchange().expectStatus().isUnauthorized();
     verifyNoInteractions(listBillsUseCase);
+  }
+
+  @Test
+  void anAdminDeletesATemplate() {
+    // given
+    when(deleteBillUseCase.execute(new Id("property-1"), new Id("bill-1"))).thenReturn(Mono.empty());
+
+    // when / then
+    client.delete().uri(BILLS + "/bill-1").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .exchange().expectStatus().isNoContent().expectBody().isEmpty();
+    verify(deleteBillUseCase).execute(new Id("property-1"), new Id("bill-1"));
+  }
+
+  @Test
+  void deletingAMissingTemplateAnswersNotFoundAndATenantIsForbidden() {
+    // given
+    when(deleteBillUseCase.execute(any(), any())).thenReturn(Mono.error(new BillNotFoundException()));
+
+    // when / then
+    client.delete().uri(BILLS + "/bill-1").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .exchange().expectStatus().isNotFound();
+    client.delete().uri(BILLS + "/bill-1").header(HttpHeaders.AUTHORIZATION, bearer(Role.TENANT))
+        .exchange().expectStatus().isForbidden();
+  }
+
+  @Test
+  void theListReturnsDeletedTemplatesOnlyWhenAsked() {
+    // given
+    var deleted = Bill.reconstitute(new Id("bill-2"), new Id("property-1"), "Old", "Old light", bill.getType(),
+        bill.getStructureOfItems(), Instant.parse("2026-12-26T10:00:00Z"), new Id("user-id"));
+    when(listBillsUseCase.execute(new Id("property-1"), false)).thenReturn(Flux.just(bill));
+    when(listBillsUseCase.execute(new Id("property-1"), true)).thenReturn(Flux.just(bill, deleted));
+
+    // when / then
+    client.get().uri(BILLS).header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .exchange().expectStatus().isOk()
+        .expectBody().jsonPath("$.length()").isEqualTo(1).jsonPath("$[0].deleted").isEqualTo(false);
+    client.get().uri(BILLS + "?includeDeleted=true").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .exchange().expectStatus().isOk()
+        .expectBody().jsonPath("$.length()").isEqualTo(2).jsonPath("$[1].deleted").isEqualTo(true);
+    client.get().uri(BILLS + "?includeDeleted=maybe").header(HttpHeaders.AUTHORIZATION, bearer(Role.ADMIN))
+        .exchange().expectStatus().isBadRequest();
   }
 }

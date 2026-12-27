@@ -22,7 +22,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 /**
- * Business rules: an admin edits a template of a property they administer. Periods opened
+ * Business rules: an admin edits a not deleted template of a property they administer. Periods opened
  * afterwards use the new content. A COMPLETED period never changes; the bill's other periods take
  * the new items only when the admin asks for it, and their tenants' fee items follow.
  */
@@ -43,6 +43,7 @@ public class UpdateBillUseCaseImpl implements UpdateBillUseCase {
         .flatMap(user -> administeredPropertyFinder.find(command.propertyId(), user.getId()))
         .flatMap(property -> billPort.findById(command.billId()))
         .filter(bill -> bill.getPropertyId().equals(command.propertyId()))
+        .filter(bill -> !bill.isDeleted())
         .switchIfEmpty(Mono.error(BillNotFoundException::new))
         .map(bill -> edit(bill, command))
         .flatMap(billPort::save)

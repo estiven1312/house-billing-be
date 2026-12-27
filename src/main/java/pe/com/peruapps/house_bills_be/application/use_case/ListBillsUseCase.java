@@ -5,5 +5,5 @@ import pe.com.peruapps.house_bills_be.domain.vo.Id;
 import reactor.core.publisher.Flux;
 
 public interface ListBillsUseCase {
-  Flux<Bill> execute(Id propertyId);
+  Flux<Bill> execute(Id propertyId, boolean includeDeleted);
 }
